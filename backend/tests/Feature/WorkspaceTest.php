@@ -1,0 +1,477 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class WorkspaceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_unified_login_requires_the_correct_account_name(): void
+    {
+        $this->loginOwner('owner@example.com');
+        $this->postJson('/api/logout')->assertOk();
+        $credentials = ['email' => 'owner@example.com', 'password' => 'secret-password'];
+        $this->postJson('/api/login', $credentials + ['name' => 'Other'])->assertUnprocessable();
+        $this->getJson('/api/session')->assertJsonPath('user', null);
+        $this->postJson('/api/login', $credentials + ['name' => 'owner'])->assertOk()->assertJsonPath('user.name', 'Owner');
+        $this->postJson('/api/logout')->assertOk();
+        $this->postJson('/api/login', $credentials + ['name' => ''])->assertJsonValidationErrors('name');
+        $this->postJson('/api/login', $credentials)->assertJsonValidationErrors('name');
+        $this->postJson('/api/employee/login', $credentials)->assertNotFound();
+    }
+
+    public function test_registration_is_unavailable_and_seeding_preserves_existing_logins(): void
+    {
+        $this->postJson('/api/register', ['email' => 'outsider@example.com', 'password' => 'secret-password',
+            'name' => 'Outsider', 'company' => 'HR'])->assertNotFound();
+        $this->assertDatabaseCount('users', 0);
+        $company = $this->loginOwner('owner@example.com');
+        $this->employee($company);
+        $this->postJson('/api/logout')->assertOk();
+        config(['seed.owner.password' => 'other-password']);
+        $this->seed();
+        config(['seed.owner.email' => 'second@example.com']);
+        $this->seed();
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('companies', 1);
+        $this->assertDatabaseCount('employees', 1);
+        $this->postJson('/api/login', ['name' => 'Owner', 'email' => 'owner@example.com', 'password' => 'secret-password'])
+            ->assertOk()->assertJsonCount(1, 'companies')->assertJsonPath('companies.0.id', $company);
+        $this->getJson("/api/companies/$company/employees")->assertJsonPath('total', 1);
+    }
+
+    public function test_demo_seeding_is_limited_to_one_empty_installation_and_cannot_bypass_company_access(): void
+    {
+        $this->app->instance('env', 'local');
+        config(['seed.owner' => [], 'hr.company_id' => 7]);
+        $this->seed();
+        $this->seed();
+        $this->assertDatabaseCount('companies', 1);
+        $this->assertDatabaseCount('employees', 128);
+        $this->withSession(['_token' => 'test-token'])->withHeader('X-CSRF-TOKEN', 'test-token');
+        $session = $this->postJson('/api/demo')->assertOk()->assertJsonPath('companies.0.id', 7);
+        $this->withHeader('X-CSRF-TOKEN', $session->json('token'))->postJson('/api/logout')->assertOk();
+
+        $private = $this->legacyCompany(User::factory()->create()->id);
+        config(['hr.company_id' => $private]);
+        $session = $this->getJson('/api/session')->assertJsonPath('demo', false);
+        $this->withHeader('X-CSRF-TOKEN', $session->json('token'))->postJson('/api/demo')->assertNotFound();
+        $this->getJson('/api/session')->assertJsonPath('user', null);
+    }
+
+    private function employee(int $company): int
+    {
+        $this->postJson("/api/companies/$company/employee", ['name' => 'Dara', 'email' => 'dara@example.com', 'position' => 'Analyst',
+            'department_id' => DB::table('departments')->where('company_id', $company)->value('id'),
+            'password' => 'staff-example', 'password_confirmation' => 'staff-example',
+            'salary' => '1234.56', 'joined' => '2025-01-01'])->assertOk();
+
+        return DB::table('employees')->where('company_id', $company)->value('id');
+    }
+
+    public function test_owner_can_rename_but_cannot_create_or_switch_companies_even_with_membership(): void
+    {
+        $first = $this->loginOwner('admin@example.com');
+        $id = $this->employee($first);
+        $this->postJson('/api/company', ['name' => 'Second'])->assertNotFound();
+        $this->assertDatabaseCount('companies', 1);
+        $second = $this->legacyCompany(auth()->id());
+        $this->postJson("/api/companies/$first/settings", ['name' => 'Renamed'])->assertOk();
+        $this->getJson('/api/session')->assertJsonCount(1, 'companies')->assertJsonPath('companies.0.name', 'Renamed');
+        $this->getJson("/api/companies/$second/dashboard")->assertForbidden();
+        $this->postJson("/api/companies/$second/settings", ['name' => 'Changed'])->assertForbidden();
+        $this->assertDatabaseHas('companies', ['id' => $second, 'name' => 'Legacy']);
+        $this->postJson("/api/companies/$first/archive", ['employee_id' => $id])->assertOk();
+        $this->getJson("/api/companies/$first/employees?status=Archived")->assertJsonPath('total', 1);
+        $this->getJson("/api/companies/$first/dashboard")->assertJsonPath('days.13.total', 0);
+        config(['hr.company_id' => $second]);
+        $this->getJson('/api/session')->assertJsonCount(1, 'companies')->assertJsonPath('companies.0.id', $second);
+        $this->getJson("/api/companies/$second/employees?status=Archived")->assertJsonPath('total', 0);
+        $this->getJson("/api/companies/$first/dashboard")->assertForbidden();
+    }
+
+    public function test_owner_and_admin_create_management_logins_without_switching_accounts(): void
+    {
+        $company = $this->loginOwner('owner@example.com');
+        $url = "/api/companies/$company";
+        $password = 'new-management-password';
+        $credentials = ['password' => $password, 'password_confirmation' => $password];
+        $admin = ['name' => 'Admin User', 'email' => 'Admin@example.com'];
+        $this->postJson("$url/user", $admin + $credentials + ['role' => 'Admin'])->assertOk()->assertExactJson([]);
+        $this->getJson('/api/session')->assertJsonPath('user.email', 'owner@example.com');
+        $this->getJson("$url/dashboard")->assertJsonCount(2, 'members')
+            ->assertJsonPath('members.1.email', 'admin@example.com')->assertJsonPath('members.1.role', 'Admin');
+        $this->assertTrue(Hash::check($password, User::where('email', 'admin@example.com')->firstOrFail()->password));
+        $this->postJson('/api/logout')->assertOk();
+        $this->postJson('/api/login', $admin + ['password' => $password])->assertOk()->assertJsonPath('companies.0.role', 'Admin');
+
+        $staff = ['name' => 'សុភា', 'email' => 'staff@example.com'];
+        foreach (['Owner', 'Admin', 'Remove'] as $role) {
+            $this->postJson("$url/user", $staff + $credentials + ['role' => $role])->assertJsonValidationErrors('role');
+        }
+        $this->postJson("$url/user", $staff + $credentials + ['role' => 'Manager'])->assertOk();
+        $this->getJson('/api/session')->assertJsonPath('user.email', 'admin@example.com');
+        $this->getJson("$url/available-accounts")->assertExactJson([]);
+        $this->assertDatabaseCount('employees', 0);
+        $this->postJson('/api/logout')->assertOk();
+        $this->postJson('/api/login', $staff + ['password' => $password])->assertOk()->assertJsonPath('companies.0.role', 'Manager');
+        $this->postJson("$url/user", $credentials + ['name' => 'Other', 'email' => 'other@example.com', 'role' => 'Viewer'])->assertForbidden();
+        $this->assertDatabaseCount('users', 3);
+    }
+
+    public function test_user_creation_rejects_duplicates_invalid_passwords_and_unauthorized_requests(): void
+    {
+        $this->postJson('/api/companies/1/user')->assertUnauthorized();
+        $company = $this->loginOwner('owner@example.com');
+        $url = "/api/companies/$company/user";
+        $fields = ['name' => 'Dara', 'email' => 'dara@example.com', 'role' => 'Viewer',
+            'password' => 'valid-password', 'password_confirmation' => 'valid-password'];
+        $this->postJson($url, ['email' => 'OWNER@example.com'] + $fields)->assertJsonValidationErrors('email');
+        $this->postJson($url, ['role' => 'Owner'] + $fields)->assertJsonValidationErrors('role');
+        $this->postJson($url, ['password_confirmation' => 'different-password'] + $fields)->assertJsonValidationErrors('password');
+        foreach (['short', str_repeat('ក', 25)] as $invalid) {
+            $this->postJson($url, ['password' => $invalid, 'password_confirmation' => $invalid] + $fields)->assertUnprocessable();
+        }
+        $this->postJson('/api/companies/999/user', $fields)->assertForbidden();
+        DB::table('companies')->where('id', $company)->update(['demo' => true]);
+        $this->postJson($url, $fields)->assertForbidden();
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('memberships', 1);
+    }
+
+    public function test_account_picker_only_lists_unassigned_management_accounts_for_owner_and_admin(): void
+    {
+        $company = $this->loginOwner('owner@example.com');
+        $owner = auth()->user();
+        $url = "/api/companies/$company";
+        $this->employee($company);
+        $this->legacyCompany(User::factory()->create()->id);
+        $admin = User::factory()->create();
+        $staff = User::factory()->create();
+        $this->postJson("$url/settings", ['email' => $admin->email, 'role' => 'Admin'])->assertOk();
+        $expected = [['name' => $staff->name, 'email' => $staff->email]];
+        $this->getJson("$url/available-accounts")->assertOk()->assertExactJson($expected);
+        $this->actingAs($admin)->getJson("$url/available-accounts")->assertOk()->assertExactJson($expected);
+
+        $grant = ['email' => $staff->email, 'role' => 'Viewer', 'previous_role' => ''];
+        $this->postJson("$url/settings", $grant)->assertOk();
+        $this->getJson("$url/available-accounts")->assertExactJson([]);
+        $this->postJson("$url/settings", ['role' => 'HR'] + $grant)->assertUnprocessable();
+        $this->actingAs($staff)->getJson("$url/available-accounts")->assertForbidden();
+        $this->actingAs($owner)->postJson("$url/settings", [
+            'email' => $staff->email, 'role' => 'Remove', 'previous_role' => 'Viewer',
+        ])->assertOk();
+        $this->getJson("$url/available-accounts")->assertExactJson($expected);
+        DB::table('companies')->where('id', $company)->update(['demo' => true]);
+        $this->getJson("$url/available-accounts")->assertForbidden();
+    }
+
+    public function test_settings_protect_owners_and_only_change_the_selected_members_access(): void
+    {
+        $company = $this->loginOwner('owner@example.com');
+        $url = "/api/companies/$company";
+        $other = User::factory()->create();
+        DB::table('memberships')->insert(['company_id' => $company, 'user_id' => $other->id, 'role' => 'Owner']);
+        $this->postJson("$url/settings", ['email' => 'owner@example.com', 'role' => 'Viewer'])->assertUnprocessable();
+        $this->postJson("$url/settings", ['email' => $other->email, 'role' => 'Remove'])->assertUnprocessable();
+        $viewer = User::factory()->create(['name' => 'Aaron']);
+        foreach (['Owner', 'Unknown'] as $role) {
+            $this->postJson("$url/settings", ['email' => $viewer->email, 'role' => $role])->assertJsonValidationErrors('role');
+        }
+        foreach (['Viewer', 'Manager', 'Attendance Officer', 'HR'] as $role) {
+            $this->postJson("$url/settings", ['email' => $viewer->email, 'role' => $role])->assertOk();
+            $this->getJson("$url/dashboard")->assertJsonCount(3, 'members')
+                ->assertJsonPath('members.2.email', $viewer->email)->assertJsonPath('members.2.role', $role);
+        }
+        $this->postJson("$url/settings", ['email' => $viewer->email, 'role' => 'Remove'])->assertOk();
+        $this->getJson("$url/dashboard")->assertJsonCount(2, 'members');
+        $this->assertDatabaseHas('users', ['id' => $viewer->id]);
+        $this->actingAs($viewer)->getJson("$url/dashboard")->assertForbidden();
+    }
+
+    public function test_admin_manages_hr_payroll_and_company_settings(): void
+    {
+        $company = $this->loginOwner('owner@example.com');
+        $url = "/api/companies/$company";
+        $admin = User::factory()->create();
+        $this->postJson("$url/settings", ['email' => $admin->email, 'role' => 'Admin'])->assertOk();
+        $this->actingAs($admin)->getJson('/api/session')->assertJsonPath('companies.0.role', 'Admin');
+        $this->getJson("$url/dashboard")->assertJsonCount(2, 'members')
+            ->assertJsonPath('actions', config('hr.role_actions.Owner'));
+        $this->postJson("$url/settings", ['name' => 'Sunrise'])->assertOk();
+        $this->assertDatabaseHas('companies', ['id' => $company, 'name' => 'Sunrise']);
+        $this->postJson("$url/department", ['name' => 'Marketing'])->assertOk();
+        $employee = ['employee_id' => $this->employee($company)];
+        $row = $this->getJson("$url/employees")->assertOk()->json('data.0');
+        $this->assertSame(1234.56, (float) $row['salary']);
+        $this->postJson("$url/employee", ['salary' => 1500] + $row)->assertOk();
+        $this->postJson("$url/payroll", $employee + ['month' => today()->format('Y-m'), 'bonus' => 30, 'deductions' => 10])->assertOk();
+        $pay = $this->getJson("$url/payroll")->assertOk()->json('data.0');
+        $this->assertSame(1520.0, (float) $pay['net']);
+        $this->postJson("$url/attendance", $employee + ['day' => today()->toDateString(), 'status' => 'Present', 'check_in' => '08:00'])->assertOk();
+        $id = DB::table('attendance')->value('id');
+        $this->getJson("$url/attendance/$id")->assertOk();
+        $day = today()->addDay()->toDateString();
+        $this->postJson("$url/leaves", $employee + ['start' => $day, 'end' => $day, 'type' => 'Annual'])->assertOk();
+        $this->postJson("$url/decision", $employee + ['id' => DB::table('leaves')->value('id'), 'status' => 'Rejected'])->assertOk();
+        $this->postJson("$url/archive", $employee)->assertOk();
+    }
+
+    public function test_only_owners_can_grant_change_or_revoke_admin_access(): void
+    {
+        $company = $this->loginOwner('owner@example.com');
+        $owner = auth()->user();
+        $url = "/api/companies/$company";
+        $admin = User::factory()->create();
+        $other = User::factory()->create();
+        $staff = User::factory()->create();
+        $this->getJson("$url/dashboard")->assertJsonFragment(['assignable_roles' => config('hr.assignable_roles.Owner')]);
+        foreach ([$admin, $other] as $user) {
+            $this->postJson("$url/settings", ['email' => $user->email, 'role' => 'Admin'])->assertOk();
+        }
+        $roles = ['Viewer', 'HR', 'Manager', 'Attendance Officer'];
+        $this->actingAs($admin)->getJson("$url/dashboard")->assertJsonPath('assignable_roles', $roles);
+        foreach ([$owner, $admin, $other] as $protected) {
+            foreach (['HR', 'Remove'] as $role) {
+                $this->postJson("$url/settings", ['email' => $protected->email, 'role' => $role])->assertUnprocessable();
+            }
+        }
+        foreach (['Owner', 'Admin'] as $role) {
+            $this->postJson("$url/settings", ['email' => $staff->email, 'role' => $role])->assertJsonValidationErrors('role');
+        }
+        foreach ($roles as $role) {
+            $this->postJson("$url/settings", ['email' => $staff->email, 'role' => $role])->assertOk();
+            $this->assertDatabaseHas('memberships', ['company_id' => $company, 'user_id' => $staff->id, 'role' => $role]);
+        }
+        $this->postJson("$url/settings", ['email' => $staff->email, 'role' => 'Remove'])->assertOk();
+        $this->assertDatabaseMissing('memberships', ['company_id' => $company, 'user_id' => $staff->id]);
+        $this->actingAs($owner)->postJson("$url/settings", ['email' => $admin->email, 'role' => 'HR'])->assertOk();
+        $this->actingAs($admin)->getJson("$url/payroll")->assertForbidden();
+        $this->actingAs($owner)->postJson("$url/settings", ['email' => $other->email, 'role' => 'Remove'])->assertOk();
+        $this->actingAs($other)->getJson("$url/dashboard")->assertForbidden();
+    }
+
+    public function test_manager_and_attendance_officer_have_separate_permissions(): void
+    {
+        $company = $this->loginOwner('owner@example.com');
+        $url = "/api/companies/$company";
+        $employee = ['employee_id' => $this->employee($company)];
+        $manager = User::factory()->create();
+        $officer = User::factory()->create();
+        $this->postJson("$url/settings", ['email' => $manager->email, 'role' => 'Manager'])->assertOk();
+        $this->postJson("$url/settings", ['email' => $officer->email, 'role' => 'Attendance Officer'])->assertOk();
+        foreach (['Approved', 'Rejected'] as $index => $status) {
+            $day = today()->addDays($index + 1)->toDateString();
+            $this->postJson("$url/leaves", $employee + ['start' => $day, 'end' => $day, 'type' => 'Annual'])->assertOk();
+        }
+
+        $attendance = $employee + ['day' => today()->toDateString(), 'status' => 'Present', 'check_in' => '08:30'];
+        $this->actingAs($officer)->getJson("$url/dashboard")->assertJsonPath('actions', [...config('hr.role_actions.Viewer'), 'attendance']);
+        $this->postJson("$url/attendance", $attendance)->assertOk();
+        $this->postJson("$url/attendance", ['check_in' => '09:00'] + $attendance)->assertOk();
+        $this->assertDatabaseHas('attendance', $employee + ['check_in' => '09:00']);
+        $attendanceId = DB::table('attendance')->value('id');
+        $leaves = DB::table('leaves')->orderBy('id')->pluck('id');
+        $this->postJson("$url/decision", $employee + ['id' => $leaves[0], 'status' => 'Approved'])->assertForbidden();
+
+        $this->actingAs($manager)->getJson("$url/dashboard")->assertJsonPath('actions', [...config('hr.role_actions.Viewer'), 'decision']);
+        $this->postJson("$url/attendance", $attendance)->assertForbidden();
+        foreach (['Approved', 'Rejected'] as $index => $status) {
+            $this->postJson("$url/decision", $employee + ['id' => $leaves[$index], 'status' => $status])->assertOk();
+            $this->assertDatabaseHas('leaves', ['id' => $leaves[$index], 'status' => $status]);
+        }
+
+        foreach ([$manager, $officer] as $user) {
+            $this->actingAs($user)->getJson("$url/dashboard")->assertJsonCount(0, 'members');
+            $this->getJson("$url/employees")->assertOk()->assertJsonMissingPath('data.0.salary')->assertJsonMissingPath('data.0.login_status');
+            $this->getJson("$url/attendance/$attendanceId")->assertForbidden();
+            $this->getJson("$url/payroll")->assertForbidden();
+            foreach (['department', 'employee', 'archive', 'leaves', 'payroll', 'settings'] as $action) {
+                $this->postJson("$url/$action", $employee)->assertForbidden();
+            }
+        }
+    }
+
+    public function test_permissions_apply_to_all_members_of_one_role_and_revocations_take_effect_on_the_next_request(): void
+    {
+        $company = $this->loginOwner('owner@example.com');
+        $owner = auth()->user();
+        $url = "/api/companies/$company";
+        $employee = ['employee_id' => $this->employee($company)];
+        $day = today()->addDay()->toDateString();
+        $this->postJson("$url/leaves", $employee + ['start' => $day, 'end' => $day, 'type' => 'Annual'])->assertOk();
+        $viewers = User::factory()->count(2)->create();
+        foreach ($viewers as $viewer) {
+            $this->postJson("$url/settings", ['role' => 'Viewer', 'email' => $viewer->email])->assertOk();
+        }
+        $permissions = ['view:attendance', 'attendance', 'view:payroll'];
+        $this->postJson("$url/role-permissions", ['role' => 'Viewer', 'permissions' => $permissions])->assertOk();
+        $this->getJson("$url/dashboard")->assertJsonPath('role_permissions.Viewer', $permissions);
+        foreach ($viewers as $viewer) {
+            $this->actingAs($viewer)->getJson("$url/dashboard")->assertJsonPath('actions', $permissions)
+                ->assertJsonCount(0, 'recent')->assertJsonCount(0, 'requests')->assertJsonPath('pending', 0)
+                ->assertJsonCount(0, 'members')->assertJsonCount(0, 'editable_roles');
+            $this->getJson("$url/employees")->assertForbidden();
+            $this->getJson("$url/leaves")->assertForbidden();
+            $this->getJson("$url/payroll")->assertOk()->assertJsonMissingPath('data.0.email');
+            $this->postJson("$url/payroll", $employee)->assertForbidden();
+            $this->postJson("$url/attendance", $employee + ['day' => today()->toDateString(), 'status' => 'Present'])->assertOk();
+            $this->getJson("$url/attendance")->assertOk()->assertJsonMissingPath('data.0.phone');
+            $this->getJson("$url/attendance/1")->assertForbidden();
+            $this->postJson("$url/role-permissions", ['role' => 'Viewer', 'permissions' => []])->assertForbidden();
+        }
+        $this->actingAs($owner)->postJson("$url/role-permissions", ['role' => 'Viewer', 'permissions' => []])->assertOk();
+        $this->assertDatabaseCount('role_permissions', 1);
+        $this->actingAs($viewers[0])->getJson("$url/dashboard")->assertJsonPath('actions', []);
+        $this->getJson("$url/attendance")->assertForbidden();
+        $this->postJson("$url/attendance", $employee)->assertForbidden();
+        $this->getJson("$url/payroll")->assertForbidden();
+    }
+
+    public function test_admin_can_configure_staff_roles_but_cannot_delegate_management_or_edit_protected_roles(): void
+    {
+        $company = $this->loginOwner('owner@example.com');
+        $url = "/api/companies/$company";
+        $admin = User::factory()->create();
+        $this->postJson("$url/settings", ['email' => $admin->email, 'role' => 'Admin'])->assertOk();
+        $this->actingAs($admin);
+        foreach (['Owner', 'Admin', 'Unknown'] as $role) {
+            $this->postJson("$url/role-permissions", ['role' => $role, 'permissions' => []])->assertUnprocessable();
+        }
+        foreach ([['settings'], ['rolePermissions'], ['decision'], ['invalid'], ['employee', 'archive'], ['view:employees', 'view:employees']] as $invalid) {
+            $this->postJson("$url/role-permissions", ['role' => 'Manager', 'permissions' => $invalid])->assertUnprocessable();
+        }
+        $this->assertDatabaseCount('role_permissions', 0);
+        $this->postJson("$url/role-permissions", ['role' => 'Manager', 'permissions' => ['view:attendance', 'locations']])->assertOk();
+        $this->assertDatabaseHas('role_permissions', ['role' => 'Manager', 'company_id' => $company, 'updated_by' => $admin->id]);
+        $other = $this->legacyCompany($admin->id);
+        config(['hr.company_id' => $other]);
+        $this->getJson("/api/companies/$other/dashboard")->assertJsonPath('role_permissions.Manager', config('hr.role_actions.Manager'));
+    }
+
+    public function test_hr_can_edit_attendance_but_cannot_set_or_read_pay(): void
+    {
+        User::factory()->create(['name' => 'Owner', 'email' => 'hr@example.com', 'password' => 'secret-password']);
+        $company = $this->loginOwner('manager@example.com');
+        $id = $this->employee($company);
+        $url = "/api/companies/$company";
+        $this->postJson("$url/settings", ['email' => 'hr@example.com', 'role' => 'HR'])->assertOk();
+        $this->postJson('/api/logout');
+        $this->postJson('/api/login', ['name' => 'Owner', 'email' => 'hr@example.com', 'password' => 'secret-password'])->assertOk();
+        $row = $this->getJson("$url/employees")->assertJsonMissingPath('data.0.salary')->json('data.0');
+        $this->postJson("$url/employee", $row + ['salary' => 5])->assertOk();
+        $this->assertDatabaseHas('employees', ['id' => $id, 'salary' => '1234.56']);
+        $this->postJson("$url/attendance", ['employee_id' => $id, 'day' => today()->toDateString(), 'status' => 'Present'])->assertOk();
+        $this->getJson("$url/payroll")->assertForbidden();
+        $this->postJson("$url/payroll", ['employee_id' => $id])->assertForbidden();
+        $this->postJson("$url/settings", ['name' => 'Other'])->assertForbidden();
+        $this->postJson("$url/employee", [
+            'name' => 'New Staff', 'email' => 'staff@example.com', 'position' => 'Analyst',
+            'department_id' => $row['department_id'], 'joined' => '2025-01-01',
+            'password' => 'assigned-by-hr', 'password_confirmation' => 'assigned-by-hr',
+        ])->assertOk();
+        $this->postJson('/api/logout');
+        $this->postJson('/api/login', ['email' => 'staff@example.com', 'name' => 'New Staff',
+            'password' => 'assigned-by-hr'])->assertOk()->assertJsonPath('employee.name', 'New Staff');
+    }
+
+    public function test_tenant_and_role_boundaries(): void
+    {
+        $this->getJson('/api/companies/1/dashboard')->assertUnauthorized();
+        $b = $this->loginOwner('two@example.com');
+        $credentials = ['name' => 'Owner', 'email' => 'one@example.com', 'password' => 'secret-password'];
+        $other = User::factory()->create($credentials);
+        $a = $this->legacyCompany($other->id);
+        $id = DB::table('employees')->insertGetId(['company_id' => $a, 'name' => 'Dara', 'email' => 'dara@example.com',
+            'position' => 'Analyst', 'joined' => '2025-01-01', 'department_id' => DB::table('departments')->where('company_id', $a)->value('id')]);
+        $this->postJson('/api/logout')->assertOk();
+        $this->postJson('/api/login', $credentials)->assertUnprocessable();
+        $this->actingAs($other)->getJson('/api/session')->assertJsonPath('user', null)->assertJsonCount(0, 'companies');
+        $this->postJson('/api/login', [...$credentials, 'email' => 'two@example.com'])->assertOk();
+        $this->getJson("/api/companies/$a/dashboard")->assertForbidden();
+        $this->postJson("/api/companies/$b/archive", ['employee_id' => $id])->assertNotFound();
+        $this->postJson("/api/companies/$b/employee", ['name' => 'New', 'email' => 'abc@example.com', 'position' => 'Test', 'joined' => '2025-01-01',
+            'password' => 'staff-example', 'password_confirmation' => 'staff-example',
+            'department_id' => DB::table('departments')->where('company_id', $a)->value('id')])->assertUnprocessable();
+        $this->employee($b);
+        $this->postJson("/api/companies/$b/settings", ['email' => 'one@example.com', 'role' => 'Viewer'])->assertOk();
+        $this->postJson('/api/logout');
+        $this->postJson('/api/login', ['name' => 'Owner', 'email' => 'one@example.com', 'password' => 'secret-password'])->assertOk();
+        $this->getJson("/api/companies/$b/employees?q=Dara")->assertOk()->assertJsonCount(1, 'data')->assertJsonMissingPath('data.0.salary');
+        $this->getJson("/api/companies/$b/payroll")->assertForbidden();
+        $this->postJson("/api/companies/$b/department", ['name' => 'New'])->assertForbidden();
+    }
+
+    public function test_dashboard_keeps_decided_requests_when_nothing_is_pending(): void
+    {
+        $company = $this->loginOwner('dashboard@example.com');
+        $url = "/api/companies/$company";
+        $employee = ['employee_id' => $this->employee($company)];
+        foreach (['Rejected', 'Approved', 'Approved'] as $index => $status) {
+            $day = today()->addDays($index + 1)->toDateString();
+            $this->postJson("$url/leaves", $employee + ['start' => $day, 'end' => $day, 'type' => 'Annual'])->assertOk();
+            $id = $this->getJson("$url/dashboard")->assertJsonPath('pending', 1)
+                ->assertJsonPath('requests.0.status', 'Pending')->json('requests.0.id');
+            $this->postJson("$url/decision", $employee + ['id' => $id, 'status' => $status])->assertOk();
+        }
+        $this->getJson("$url/dashboard")->assertJsonPath('request_total', 3)->assertJsonPath('pending', 0)
+            ->assertJsonCount(3, 'requests')->assertJsonPath('requests.0.id', $id)
+            ->assertJsonPath('requests.0.status', 'Approved')->assertJsonPath('requests.1.status', 'Approved')
+            ->assertJsonPath('requests.2.status', 'Rejected')->assertJsonPath('days.13.leave', 0);
+        $other = $this->legacyCompany(auth()->id());
+        config(['hr.company_id' => $other]);
+        $this->getJson("/api/companies/$other/dashboard")->assertJsonPath('request_total', 0)
+            ->assertJsonPath('pending', 0)->assertJsonCount(0, 'requests');
+    }
+
+    public function test_reviewed_leave_is_visible_first_and_status_filters_still_work(): void
+    {
+        $company = $this->loginOwner('reviewer@example.com');
+        $url = "/api/companies/$company";
+        $employee = ['employee_id' => $this->employee($company)];
+        for ($i = 1; $i <= 14; $i++) {
+            $day = today()->addDays($i)->toDateString();
+            $this->postJson("$url/leaves", $employee + ['start' => $day, 'end' => $day, 'type' => 'Annual'])->assertOk();
+        }
+        $older = $this->getJson("$url/leaves?status=Pending&page=2")->assertJsonCount(2, 'data')->json('data');
+        foreach (['Approved', 'Rejected'] as $index => $status) {
+            $id = $older[$index]['id'];
+            $this->postJson("$url/decision", $employee + ['id' => $id, 'status' => $status])->assertOk();
+            $this->getJson("$url/leaves?reviewed=$id&q=Dara")->assertOk()->assertJsonPath('total', 14)
+                ->assertJsonPath('data.0.id', $id)->assertJsonPath('data.0.status', $status);
+            $this->getJson("$url/leaves?status=$status")->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $id);
+            $this->getJson("$url/leaves?status=Pending&reviewed=$id")->assertJsonPath('total', 13 - $index)
+                ->assertJsonPath('data.0.status', 'Pending');
+        }
+        $this->getJson("$url/leaves?reviewed=invalid")->assertJsonValidationErrors('reviewed');
+        $this->getJson("$url/dashboard")->assertJsonPath('request_total', 14)
+            ->assertJsonPath('pending', 12)->assertJsonCount(5, 'requests');
+    }
+
+    public function test_leave_attendance_and_payroll(): void
+    {
+        $company = $this->loginOwner('test@example.com');
+        $url = "/api/companies/$company";
+        $employee = ['employee_id' => $this->employee($company)];
+        $day = today()->toDateString();
+        $leave = $employee + ['start' => $day, 'end' => $day, 'type' => 'Sick'];
+        $this->postJson("$url/leaves", $leave)->assertOk();
+        $this->postJson("$url/leaves", $leave)->assertUnprocessable();
+        $id = $this->getJson("$url/leaves")->assertOk()->json('data.0.id');
+        $this->postJson("$url/decision", $employee + ['id' => $id, 'status' => 'Approved'])->assertOk();
+        $this->postJson("$url/attendance", $employee + ['day' => $day, 'status' => 'Present'])->assertUnprocessable();
+        $this->postJson("$url/attendance", $employee + ['day' => today()->subDay()->toDateString(), 'status' => 'Late', 'check_in' => '09:00'])->assertOk();
+        $this->getJson("$url/attendance")->assertOk()->assertJsonPath('data.0.status', 'On leave');
+        $this->getJson("$url/dashboard")->assertOk()->assertJsonPath('days.13.leave', 1)->assertJsonPath('days.12.late', 1);
+        $pay = $employee + ['month' => today()->format('Y-m'), 'bonus' => '15.55', 'deductions' => '10.10'];
+        $this->postJson("$url/payroll", $pay)->assertOk();
+        $this->postJson("$url/payroll", $pay)->assertUnprocessable();
+        $this->assertEquals(1240.01, $this->getJson("$url/payroll")->assertOk()->json('data.0.net'));
+    }
+}

@@ -1,0 +1,92 @@
+.attendance-detail {
+  width: min(570px, 94vw);
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+.attendance-detail > .person {
+  margin: 18px 0;
+}
+.location-card {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 12px 0;
+  background: #f8faff;
+}
+.location-card b {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.location-card iframe {
+  width: 100%;
+  height: 230px;
+  border: 0;
+  border-radius: 8px;
+  margin-bottom: 8px;
+  background: #ecf2fa;
+}
+.location-card a {
+  text-decoration: none;
+}
+.location-card .secondary {
+  background: white;
+  color: var(--blue);
+  width: 100%;
+}
+.coordinates,
+.missing-location,
+.location-sharing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #526886;
+  flex-wrap: wrap;
+}
+.coordinates {
+  margin: 12px 0;
+  font-variant-numeric: tabular-nums;
+}
+.coordinates svg {
+  color: var(--blue);
+}
+.missing-location {
+  margin-top: 10px;
+}
+.location-sharing {
+  justify-content: center;
+  margin: 14px auto 8px;
+  color: var(--blue);
+}
+.location-caption {
+  font-size: 12px;
+  margin: 0 auto 16px;
+  max-width: 420px;
+}
+.attendance-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.attendance-actions .link {
+  white-space: nowrap;
+}
+.location-result {
+  color: #49648c;
+  margin: 12px 0;
+}
+@media (max-width: 600px) {
+  .attendance-detail {
+    padding: 16px;
+  }
+  .location-card {
+    padding: 12px;
+  }
+  .attendance-actions {
+    flex-direction: column;
+    gap: 7px;
+  }
+  .location-sharing {
+    font-size: 12px;
+  }
+}

@@ -1,0 +1,271 @@
+.settings,
+.permissions {
+  display: grid;
+  gap: var(--gap);
+  align-items: start;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.company-info {
+  flex-wrap: wrap;
+  gap: 18px;
+}
+.company-info > .row:first-child {
+  margin-right: auto;
+}
+.company-info .symbol {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+}
+.company-info h2 {
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.company-info button {
+  flex-shrink: 0;
+}
+.my-role {
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #5d6d85;
+}
+.settings [data-role='Owner'] {
+  color: #2955cd;
+  background: #eaf0ff;
+}
+.settings [data-role='Admin'] {
+  color: #a53760;
+  background: #ffe9f1;
+}
+.settings [data-role='HR'] {
+  color: #087968;
+  background: #def8f1;
+}
+.settings [data-role='Manager'] {
+  color: #9a5309;
+  background: #fff2db;
+}
+.settings [data-role='Attendance Officer'] {
+  color: #086882;
+  background: #def5fc;
+}
+.settings [data-role='Viewer'] {
+  color: #7042b0;
+  background: #f2ebff;
+}
+.user-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(165px, 22%);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.permissions {
+  grid-template-columns: clamp(240px, 23%, 310px) minmax(0, 1fr);
+}
+.role-list {
+  padding: 14px;
+}
+.role-list h2 {
+  padding: 4px 6px 15px;
+}
+.role-list > div {
+  display: grid;
+  gap: 5px;
+}
+.role-list button {
+  padding: 10px;
+  border-radius: 10px;
+  justify-content: flex-start;
+  font-size: 13px;
+  color: #465872;
+}
+.role-list button > :last-child {
+  margin-left: auto;
+}
+.role-list button:hover {
+  background: #f5f8fc;
+}
+.role-list button[aria-pressed='true'] {
+  background: #ebf1ff;
+  color: #234fcb;
+}
+.role-list button[aria-pressed='true'] .badge {
+  background: white;
+  color: inherit;
+}
+.permission-editor .split {
+  flex-wrap: wrap;
+}
+.permission-editor .badge {
+  gap: 6px;
+}
+.permission-editor p:not(.error),
+.permission-editor small {
+  color: #5d6d85;
+  line-height: 1.7;
+}
+.permission-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 268px), 1fr));
+  gap: 16px;
+  margin: 20px 0 15px;
+}
+.permission-grid fieldset {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 15px 13px;
+}
+.permission-grid legend {
+  padding: 0 6px;
+  font-weight: 650;
+}
+.permission-grid legend svg {
+  color: var(--blue);
+}
+.permission-grid label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.65;
+  padding: 7px 0;
+  font-weight: 450;
+}
+.permission-grid input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0;
+  flex-shrink: 0;
+  accent-color: var(--blue);
+}
+.permission-grid fieldset:enabled :is(input, label) {
+  cursor: pointer;
+}
+.permission-tools {
+  padding-top: 16px;
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.access {
+  container-type: inline-size;
+}
+.access .split {
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.account-actions {
+  flex-wrap: wrap;
+}
+.access table {
+  table-layout: fixed;
+  white-space: normal;
+}
+.access th:first-child {
+  width: 26%;
+}
+.access .account-email {
+  overflow-wrap: anywhere;
+}
+.access th:nth-child(3) {
+  width: max(22%, 158px);
+}
+.access th:last-child {
+  width: 122px;
+}
+.access :is(th, td):last-child {
+  text-align: right;
+}
+.access tr:last-child td {
+  border: 0;
+  padding-bottom: 0;
+}
+.access .locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #66758b;
+  font-size: 12px;
+}
+.access .link {
+  min-height: 34px;
+}
+footer .confirm-removal {
+  background: #c53045;
+  border-color: #c53045;
+}
+@media (max-width: 850px) {
+  .permissions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .role-list > div {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 196px), 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .my-role {
+    order: 1;
+    width: 100%;
+  }
+  .role-list > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .role-list button {
+    padding: 7px;
+    font-size: 12px;
+    gap: 5px;
+    overflow-wrap: anywhere;
+  }
+  .role-list .symbol {
+    display: none;
+  }
+  .role-list .badge {
+    padding: 3px 6px;
+  }
+}
+@container (max-width: 660px) {
+  .account-actions {
+    width: 100%;
+  }
+  .account-actions button {
+    flex: 1 0 auto;
+  }
+  .user-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .access :is(table, tbody) {
+    display: block;
+  }
+  .access thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .access tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    border-top: 1px solid var(--line);
+    gap: 9px;
+    padding-top: 15px;
+  }
+  .access tbody tr + tr {
+    margin-top: 14px;
+  }
+  .access td {
+    border: 0;
+    padding: 0;
+  }
+  .access td:first-child,
+  .access .account-email {
+    grid-column: 1 / -1;
+  }
+  .access .account-email {
+    color: var(--muted);
+    font-size: 13px;
+    margin: -5px 0 0 46px;
+  }
+}
