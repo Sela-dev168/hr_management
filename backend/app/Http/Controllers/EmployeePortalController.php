@@ -27,7 +27,7 @@ class EmployeePortalController extends Controller
             ->whereRaw('lower(name) = lower(?)', [$data['name']])
             ->whereNotNull('password_hash')->limit(2)->get(['employees.id', 'session_version', 'password_hash']);
         $employee = $matches->count() === 1 ? $matches->first() : null;
-        if (! $employee || mb_strlen($data['password']) < 10 || strlen($data['password']) > 72
+        if (! $employee || strlen($data['password']) > 72
             || ! Hash::check($data['password'], $employee->password_hash)) {
             throw ValidationException::withMessages([
                 'password' => 'Check your name, email and password.',

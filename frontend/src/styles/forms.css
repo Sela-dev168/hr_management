@@ -92,3 +92,20 @@ footer .danger:first-child {
   gap: 16px;
   margin-top: 26px;
 }
+.member-identity {
+  flex-wrap: wrap;
+}
+.login-password > div {
+  position: relative;
+  margin-top: 6px;
+}
+.login-password input {
+  width: 100%;
+  padding-right: 44px;
+}
+.login-password .icon {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+}

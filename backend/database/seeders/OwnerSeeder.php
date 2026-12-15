@@ -19,7 +19,7 @@ class OwnerSeeder extends Seeder
         $data = Validator::make($owner, [
             'name' => 'required|string|max:100',
             'email' => 'required|email|max:200|not_in:dara@demo.example',
-            'password' => 'required|string|min:10|max:72',
+            'password' => 'required|string|min:8|max:72',
             'company' => 'required|string|max:100',
         ])->validate();
 
@@ -31,7 +31,6 @@ class OwnerSeeder extends Seeder
                 $company = config('hr.company_id');
                 DB::table('companies')->insert(['id' => $company, 'name' => $data['company']]);
                 DB::table('memberships')->insert(['company_id' => $company, 'user_id' => $user->id, 'role' => 'Owner']);
-                DB::table('departments')->insert(['company_id' => $company, 'name' => 'General']);
             }
         });
     }

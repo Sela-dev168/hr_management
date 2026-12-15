@@ -14,6 +14,10 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call([OwnerSeeder::class, DemoSeeder::class]);
+        $this->call(OwnerSeeder::class);
+
+        if (app()->isLocal() && array_filter(config('seed.admin'), fn (mixed $value): bool => filled($value))) {
+            $this->call(AdminUserSeeder::class);
+        }
     }
 }

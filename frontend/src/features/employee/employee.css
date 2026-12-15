@@ -1,14 +1,3 @@
-.login-note {
-  padding: 12px 14px;
-  background: #edf4ff;
-  border-radius: 10px;
-}
-.login-note small {
-  color: #3c5784;
-}
-.login-note strong {
-  user-select: all;
-}
 .staff-page header {
   justify-content: flex-end;
 }

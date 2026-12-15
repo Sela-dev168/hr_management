@@ -35,6 +35,8 @@ Route::prefix('api')->group(function () {
         Route::get('dashboard', [WorkspaceController::class, 'dashboard']);
         Route::get('available-accounts', [WorkspaceController::class, 'availableAccounts']);
         Route::post('user', [WorkspaceController::class, 'createUser']);
+        Route::post('user-password', [WorkspaceController::class, 'resetUserPassword'])
+            ->middleware('throttle:5,1,user-password');
         Route::post('role-permissions', [WorkspaceController::class, 'rolePermissions']);
         Route::get('attendance/{attendance}', [WorkspaceController::class, 'attendanceDetails'])->whereNumber('attendance');
         Route::get('{section}', [WorkspaceController::class, 'listing'])->whereIn('section', ['employees', 'attendance', 'leaves', 'payroll']);

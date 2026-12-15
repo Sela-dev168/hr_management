@@ -1,4 +1,7 @@
 export const words: Record<string, string> = {
+  'Reset password': 'កំណត់ពាក្យសម្ងាត់ថ្មី',
+  'Your current password is incorrect.': 'ពាក្យសម្ងាត់បច្ចុប្បន្នរបស់អ្នកមិនត្រឹមត្រូវ។',
+  'Choose a password different from your own.': 'សូមជ្រើសពាក្យសម្ងាត់ផ្សេងពីពាក្យសម្ងាត់របស់អ្នក។',
   'Server error. Please try again.': 'មានបញ្ហាក្នុងការភ្ជាប់ទៅម៉ាស៊ីនមេ។ សូមសាកម្ដងទៀត។',
   'Check your name, email and password.': 'សូមពិនិត្យឈ្មោះ អ៊ីមែល និងពាក្យសម្ងាត់។',
   'Password must be at most 72 bytes.': 'ពាក្យសម្ងាត់មិនអាចលើសពី ៧២ បៃបានទេ។',

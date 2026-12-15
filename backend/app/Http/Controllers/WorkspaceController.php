@@ -76,7 +76,7 @@ class WorkspaceController extends Controller
             ->orderByDesc('joined')->orderByDesc('employees.id')->limit(5)
             ->get(['employees.id', 'employees.name', 'position', 'joined', 'departments.name as department']) : [];
         $assignable = config('hr.assignable_roles')[$role] ?? [];
-        $members = $assignable ? $this->rows('memberships', $company)
+        $members = in_array('view:users', $actions, true) ? $this->rows('memberships', $company)
             ->join('users', 'user_id', '=', 'users.id')
             ->orderByRaw("case when role = 'Owner' then 0 else 1 end")->orderBy('name')->orderBy('user_id')
             ->get(['user_id', 'name', 'email', 'role']) : [];
@@ -192,7 +192,7 @@ class WorkspaceController extends Controller
         $request->validate([
             'id' => 'nullable|integer|min:1',
             'email' => 'required|email',
-            'password' => ['required_without:id', 'nullable', 'string', 'min:10', 'max:72', 'confirmed'],
+            'password' => ['required_without:id', 'nullable', 'string', 'min:8', 'max:72', 'confirmed'],
         ]);
         $password = $request->input('password');
         $this->reject($password !== null && strlen($password) > 72, 'Password must be at most 72 bytes.');
@@ -363,7 +363,7 @@ class WorkspaceController extends Controller
         $data = $request->validate([
             'name' => 'required|string|max:100',
             'email' => 'required|string|email|max:200|unique:users,email',
-            'password' => 'required|string|min:10|max:72|confirmed',
+            'password' => 'required|string|min:8|max:72|confirmed',
             'role' => ['required', 'string', Rule::in($assignable)],
         ], ['email.unique' => $duplicate]);
         $this->reject(strlen($data['password']) > 72, 'Password must be at most 72 bytes.');
@@ -382,6 +382,37 @@ class WorkspaceController extends Controller
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['email' => $duplicate]);
         }
+
+        return [];
+    }
+
+    public function resetUserPassword(Request $request, int $company): array
+    {
+        $assignable = $this->assignableRoles($request, $company);
+        $data = $request->validate([
+            'user_id' => 'required|integer|min:1',
+            'current_password' => 'required|string|min:8|current_password',
+            'password' => 'required|string|min:8|max:72|confirmed|different:current_password',
+        ], [
+            'current_password.current_password' => 'Your current password is incorrect.',
+            'password.different' => 'Choose a password different from your own.',
+        ]);
+        $this->reject(strlen($data['password']) > 72, 'Password must be at most 72 bytes.');
+
+        DB::transaction(function () use ($company, $assignable, $data): void {
+            $user = User::whereKey($data['user_id'])->lockForUpdate()->firstOrFail();
+            $memberships = DB::table('memberships')->where('user_id', $user->id)
+                ->lockForUpdate()->pluck('role', 'company_id');
+            abort_unless($memberships->count() === 1 && in_array($memberships->get($company), $assignable, true), 403);
+
+            $user->password = Hash::make($data['password']);
+            $user->setRememberToken(Str::random(60));
+            $user->save();
+            if (config('session.driver') === 'database') {
+                DB::connection(config('session.connection'))->table(config('session.table'))
+                    ->where('user_id', $user->id)->delete();
+            }
+        });
 
         return [];
     }

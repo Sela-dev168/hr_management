@@ -1,3 +1,4 @@
+import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { api } from '@/api/client'
 import { Brand } from '@/components/Brand'
@@ -17,10 +18,12 @@ export default function SignIn({ session, loadingError, update, toggle }: Props)
   const t = useText()
   const [loginError, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const error = loadingError || loginError
 
   async function authenticate(path: 'login' | 'demo', values: FormValues) {
     if (!session) return
+    setShowPassword(false)
     setBusy(true)
     setError('')
     try {
@@ -61,16 +64,24 @@ export default function SignIn({ session, loadingError, update, toggle }: Props)
               {t('Email')}
               <input name="email" type="email" required autoComplete="username" placeholder="name@gmail.com" />
             </label>
-            <label>
-              {t('Password')}
-              <input
-                name="password"
-                type="password"
-                required
-                autoComplete="current-password"
-                placeholder={t('Your password', 'ពាក្យសម្ងាត់របស់អ្នក')}
-              />
-            </label>
+            <div className="login-password">
+              <label htmlFor="login-password">{t('Password')}</label>
+              <div>
+                <input
+                  id="login-password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  minLength={8}
+                  required
+                  autoComplete="current-password"
+                  placeholder={t('Your password', 'ពាក្យសម្ងាត់របស់អ្នក')}
+                />
+                <button type="button" className="icon" onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? t('Hide password', 'លាក់ពាក្យសម្ងាត់') : t('Show password', 'បង្ហាញពាក្យសម្ងាត់')}>
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div>
+            </div>
             <button className="primary" disabled={busy}>
               {t('Sign in')}
             </button>
@@ -92,6 +103,12 @@ export default function SignIn({ session, loadingError, update, toggle }: Props)
           <p className="error" role="alert">
             {t(error)}
           </p>
+        )}
+        {loginError === 'Check your name, email and password.' && (
+          <small>{t(
+            'Forgot your password? Ask your company owner or admin to reset it.',
+            'ភ្លេចពាក្យសម្ងាត់? សូមទាក់ទងម្ចាស់ក្រុមហ៊ុន ឬ Admin ដើម្បីកំណត់ពាក្យសម្ងាត់ថ្មី។',
+          )}</small>
         )}
       </section>
     </div>

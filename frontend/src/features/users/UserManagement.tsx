@@ -17,17 +17,18 @@ export default function UserManagement({ company, user, data, open }: Props) {
   const [role, setRole] = useState('')
   const assignableRoles = data.assignable_roles
   const manage = assignableRoles.length > 0 && !company.demo
-  const members = manage ? data.members : [{ ...user, user_id: user.id, role: data.role }]
+  const canViewUsers = data.actions.includes('view:users')
+  const members = canViewUsers ? data.members : [{ ...user, user_id: user.id, role: data.role }]
   const query = search.trim().toLowerCase()
   const filtered = members.filter((m) =>
     (!role || m.role === role) && [m.name, m.email, m.role, t(m.role)].some((v) => v.toLowerCase().includes(query)),
   )
-  const roles = Object.keys(data.role_permissions)
+  const roles = manage ? Object.keys(data.role_permissions) : [...new Set(members.map((member) => member.role))]
   return (
     <section className="access">
       <div className="split">
         <h2 className="row" id="access-title">
-          {manage ? t('User accounts', 'គណនីអ្នកប្រើប្រាស់') : t('My account', 'គណនីរបស់ខ្ញុំ')}
+          {canViewUsers ? t('User accounts', 'គណនីអ្នកប្រើប្រាស់') : t('My account', 'គណនីរបស់ខ្ញុំ')}
           <span className="badge">{members.length}</span>
         </h2>
         {manage && (
@@ -45,7 +46,7 @@ export default function UserManagement({ company, user, data, open }: Props) {
           </div>
         )}
       </div>
-      {manage && (
+      {canViewUsers && (
         <div className="user-filters">
           <label className="search">
             <Search size={17} />

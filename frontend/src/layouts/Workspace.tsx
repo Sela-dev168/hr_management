@@ -133,6 +133,8 @@ export default function Workspace({ session, update, toggle }: ShellProps) {
     if (decision && modal?.row) {
       go('leaves', '', modal.search, modal.row.id)
       setNotice(modal.row.name + ' · ' + t(decision))
+    } else if (modal?.kind === 'user-password') {
+      setNotice(t('Password reset', 'បានកំណត់ពាក្យសម្ងាត់ថ្មី') + ' · ' + modal.member?.name)
     } else {
       setNotice(modal?.kind === 'user' ? t('User created') : t('Changes saved', 'បានរក្សាទុក'))
     }
@@ -143,7 +145,9 @@ export default function Workspace({ session, update, toggle }: ShellProps) {
     departments: ['department', 'Add department'],
     leaves: ['leaves', 'New request'],
   }
-  const button = action[section]
+  const button = action[section]?.[0] === 'employee' && data?.departments.length === 0
+    ? action.departments
+    : action[section]
   const nav = (keys: Section[]) =>
     keys.map((k) => {
       if (!visible(k)) return null

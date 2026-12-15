@@ -1,5 +1,5 @@
 import {
-  CalendarCheck, Clock3, Crown, Eye, LockKeyhole, RotateCcw, Save, ShieldCheck, Users, Wallet,
+  CalendarCheck, Clock3, Crown, Eye, LockKeyhole, RotateCcw, Save, ShieldCheck, UserCog, Users, Wallet,
 } from 'lucide-react'
 import { useState } from 'react'
 import { api, prefix } from '@/api/client'
@@ -31,6 +31,12 @@ export default function RolePermission({ company, data, token, saved }: Props) {
   const dirty = !sameSet(selected, current)
   const rules = data.permission_dependencies
   const groups = [
+    {
+      name: t('User Management'), icon: UserCog,
+      options: [
+        ['view:users', t('View all company accounts, emails and roles', 'មើលគណនី អ៊ីមែល និងតួនាទីទាំងអស់ក្នុងក្រុមហ៊ុន')],
+      ],
+    },
     {
       name: t('Employees and departments', 'បុគ្គលិក និងផ្នែក'), icon: Users,
       options: [

@@ -146,6 +146,7 @@ footer {
 .filters > .search {
   flex: 1;
   min-width: 180px;
+  margin-right: auto;
 }
 .filters select {
   max-width: 220px;

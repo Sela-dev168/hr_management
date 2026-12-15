@@ -126,6 +126,12 @@
     min-height: auto;
   }
 }
+@media (min-width: 601px) {
+  .search,
+  .wide > input[type='search'] {
+    max-width: min(344px, 100%);
+  }
+}
 @media (max-width: 600px) {
   :root {
     --gap: 12px;

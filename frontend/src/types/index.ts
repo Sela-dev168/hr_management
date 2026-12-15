@@ -118,6 +118,7 @@ export type DialogState = {
     | 'archive'
     | 'member'
     | 'user'
+    | 'user-password'
     | 'settings'
   row?: Row
   search?: string

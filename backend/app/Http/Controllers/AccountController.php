@@ -47,7 +47,7 @@ class AccountController extends Controller
         $fields = $request->validate([
             'name' => 'required|string|max:100',
             'email' => 'required|email|max:200',
-            'password' => 'required|string',
+            'password' => 'required|string|min:8',
             'company' => 'prohibited',
             'code' => 'prohibited',
         ]);

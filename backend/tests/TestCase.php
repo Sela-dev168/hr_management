@@ -21,6 +21,7 @@ abstract class TestCase extends BaseTestCase
     {
         config(['seed.owner' => ['name' => 'Owner', 'email' => $email, 'company' => $company, 'password' => $password]]);
         $this->seed(OwnerSeeder::class);
+        DB::table('departments')->insert(['company_id' => config('hr.company_id'), 'name' => 'General']);
 
         return $this->postJson('/api/login', ['name' => 'Owner', 'email' => $email, 'password' => $password])
             ->assertOk()->assertJsonPath('companies.0.role', 'Owner')->json('companies.0.id');

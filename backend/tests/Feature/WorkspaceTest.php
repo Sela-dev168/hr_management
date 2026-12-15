@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -11,6 +12,52 @@ use Tests\TestCase;
 class WorkspaceTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_owner_can_restore_viewer_login_without_changing_the_viewer_role(): void
+    {
+        config(['session.driver' => 'database']);
+        $company = $this->loginOwner('owner@example.com');
+        $identity = ['name' => 'test1', 'email' => 'test1@example.com'];
+        $viewer = User::factory()->create($identity + ['password' => 'old-viewer-password']);
+        $url = "/api/companies/$company";
+        $this->postJson("$url/settings", ['email' => $viewer->email, 'role' => 'Viewer'])->assertOk();
+        DB::table('sessions')->insert(['id' => 'old-session', 'user_id' => $viewer->id, 'payload' => '', 'last_activity' => time()]);
+        $reset = ['user_id' => $viewer->id, 'current_password' => 'secret-password',
+            'password' => 'viewpass', 'password_confirmation' => 'viewpass'];
+        $this->postJson("$url/user-password", ['current_password' => 'wrong-password'] + $reset)->assertJsonValidationErrors('current_password');
+        $this->postJson("$url/user-password", ['password' => '1234567', 'password_confirmation' => '1234567'] + $reset)
+            ->assertJsonValidationErrors('password');
+        $this->postJson("$url/user-password", ['password_confirmation' => 'wrong'] + $reset)->assertJsonValidationErrors('password');
+        $this->assertTrue(Hash::check('old-viewer-password', $viewer->refresh()->password));
+        $this->postJson("$url/user-password", $reset)->assertOk()->assertExactJson([]);
+        $this->assertDatabaseMissing('sessions', ['id' => 'old-session']);
+        $this->getJson('/api/session')->assertJsonPath('user.email', 'owner@example.com');
+        $this->postJson('/api/logout')->assertOk();
+        $this->postJson('/api/login', $identity + ['password' => 'old-viewer-password'])->assertUnprocessable();
+        $this->postJson('/api/login', $identity + ['password' => $reset['password']])->assertOk()
+            ->assertJsonPath('companies.0.role', 'Viewer');
+        $this->postJson("$url/user-password", $reset)->assertForbidden();
+    }
+
+    public function test_password_reset_respects_admin_owner_and_company_boundaries(): void
+    {
+        $company = $this->loginOwner('owner@example.com');
+        $owner = auth()->user();
+        $url = "/api/companies/$company";
+        $admin = User::factory()->create(['password' => 'admin-test-password']);
+        $staff = User::factory()->create();
+        $this->postJson("$url/settings", ['email' => $admin->email, 'role' => 'Admin'])->assertOk();
+        $reset = ['current_password' => 'admin-test-password', 'password' => 'another-password',
+            'password_confirmation' => 'another-password'];
+        $this->actingAs($admin);
+        foreach ([$owner, $admin, $staff] as $target) {
+            $this->postJson("$url/user-password", ['user_id' => $target->id] + $reset)->assertForbidden();
+        }
+        $this->postJson("$url/settings", ['email' => $staff->email, 'role' => 'Viewer'])->assertOk();
+        $this->postJson("$url/user-password", ['user_id' => $staff->id] + $reset)->assertOk();
+        $this->legacyCompany($staff->id);
+        $this->postJson("$url/user-password", ['user_id' => $staff->id] + $reset)->assertForbidden();
+    }
 
     public function test_unified_login_requires_the_correct_account_name(): void
     {
@@ -51,7 +98,10 @@ class WorkspaceTest extends TestCase
         $this->app->instance('env', 'local');
         config(['seed.owner' => [], 'hr.company_id' => 7]);
         $this->seed();
-        $this->seed();
+        $this->assertDatabaseCount('companies', 0);
+        $this->assertDatabaseCount('users', 0);
+        $this->seed(DemoSeeder::class);
+        $this->seed(DemoSeeder::class);
         $this->assertDatabaseCount('companies', 1);
         $this->assertDatabaseCount('employees', 128);
         $this->withSession(['_token' => 'test-token'])->withHeader('X-CSRF-TOKEN', 'test-token');
@@ -100,7 +150,7 @@ class WorkspaceTest extends TestCase
     {
         $company = $this->loginOwner('owner@example.com');
         $url = "/api/companies/$company";
-        $password = 'new-management-password';
+        $password = 'testpass';
         $credentials = ['password' => $password, 'password_confirmation' => $password];
         $admin = ['name' => 'Admin User', 'email' => 'Admin@example.com'];
         $this->postJson("$url/user", $admin + $credentials + ['role' => 'Admin'])->assertOk()->assertExactJson([]);
@@ -135,7 +185,7 @@ class WorkspaceTest extends TestCase
         $this->postJson($url, ['email' => 'OWNER@example.com'] + $fields)->assertJsonValidationErrors('email');
         $this->postJson($url, ['role' => 'Owner'] + $fields)->assertJsonValidationErrors('role');
         $this->postJson($url, ['password_confirmation' => 'different-password'] + $fields)->assertJsonValidationErrors('password');
-        foreach (['short', str_repeat('ក', 25)] as $invalid) {
+        foreach (['1234567', str_repeat('ក', 25)] as $invalid) {
             $this->postJson($url, ['password' => $invalid, 'password_confirmation' => $invalid] + $fields)->assertUnprocessable();
         }
         $this->postJson('/api/companies/999/user', $fields)->assertForbidden();
@@ -280,15 +330,18 @@ class WorkspaceTest extends TestCase
         $leaves = DB::table('leaves')->orderBy('id')->pluck('id');
         $this->postJson("$url/decision", $employee + ['id' => $leaves[0], 'status' => 'Approved'])->assertForbidden();
 
-        $this->actingAs($manager)->getJson("$url/dashboard")->assertJsonPath('actions', [...config('hr.role_actions.Viewer'), 'decision']);
+        $this->actingAs($manager)->getJson("$url/dashboard")
+            ->assertJsonPath('actions', [...config('hr.role_actions.Viewer'), 'decision', 'view:users'])
+            ->assertJsonCount(3, 'members')->assertJsonCount(0, 'assignable_roles');
         $this->postJson("$url/attendance", $attendance)->assertForbidden();
         foreach (['Approved', 'Rejected'] as $index => $status) {
             $this->postJson("$url/decision", $employee + ['id' => $leaves[$index], 'status' => $status])->assertOk();
             $this->assertDatabaseHas('leaves', ['id' => $leaves[$index], 'status' => $status]);
         }
 
+        $this->actingAs($officer)->getJson("$url/dashboard")->assertJsonCount(0, 'members');
         foreach ([$manager, $officer] as $user) {
-            $this->actingAs($user)->getJson("$url/dashboard")->assertJsonCount(0, 'members');
+            $this->actingAs($user);
             $this->getJson("$url/employees")->assertOk()->assertJsonMissingPath('data.0.salary')->assertJsonMissingPath('data.0.login_status');
             $this->getJson("$url/attendance/$attendanceId")->assertForbidden();
             $this->getJson("$url/payroll")->assertForbidden();
@@ -296,6 +349,34 @@ class WorkspaceTest extends TestCase
                 $this->postJson("$url/$action", $employee)->assertForbidden();
             }
         }
+    }
+
+    public function test_account_directory_is_company_scoped_read_only_and_revocable(): void
+    {
+        $company = $this->loginOwner('owner@example.com');
+        $owner = auth()->user();
+        $url = "/api/companies/$company";
+        $manager = User::factory()->create();
+        $admin = User::factory()->create();
+        $this->legacyCompany(User::factory()->create()->id);
+        $this->postJson("$url/settings", ['email' => $manager->email, 'role' => 'Manager'])->assertOk();
+        $this->postJson("$url/settings", ['email' => $admin->email, 'role' => 'Admin'])->assertOk();
+        $this->postJson("$url/role-permissions", ['role' => 'Manager', 'permissions' => ['view:users']])->assertOk();
+
+        $response = $this->actingAs($manager)->getJson("$url/dashboard")->assertOk()
+            ->assertJsonCount(3, 'members')->assertJsonCount(0, 'assignable_roles')
+            ->assertJsonCount(0, 'editable_roles')->assertJsonCount(1, 'role_permissions');
+        foreach (['Owner' => $owner, 'Admin' => $admin, 'Manager' => $manager] as $role => $member) {
+            $this->assertContains([
+                'user_id' => $member->id, 'name' => $member->name, 'email' => $member->email, 'role' => $role,
+            ], $response->json('members'));
+        }
+        $this->getJson("$url/available-accounts")->assertForbidden();
+        foreach (['user', 'user-password', 'settings', 'role-permissions'] as $action) {
+            $this->postJson("$url/$action")->assertForbidden();
+        }
+        $this->actingAs($owner)->postJson("$url/role-permissions", ['role' => 'Manager', 'permissions' => []])->assertOk();
+        $this->actingAs($manager)->getJson("$url/dashboard")->assertJsonCount(0, 'members');
     }
 
     public function test_permissions_apply_to_all_members_of_one_role_and_revocations_take_effect_on_the_next_request(): void

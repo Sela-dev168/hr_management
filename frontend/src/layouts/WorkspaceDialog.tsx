@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { KeyRound, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, prefix } from '@/api/client'
 import { Person } from '@/components/ui'
@@ -47,6 +47,7 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
     archive: 'Archive',
     settings: 'Rename company',
     user: 'Create user',
+    'user-password': 'Reset password',
     member: account?.role ? 'Edit access' : 'Grant access',
   }[kind]
   const field = (
@@ -105,7 +106,8 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
           if (kind === 'decision')
             values.status = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement).value
           if (kind === 'department' && dept) values.id = dept.id
-          if (kind === 'employee' || kind === 'user') {
+          if (kind === 'user-password' && member) values.user_id = member.user_id
+          if (kind === 'employee' || kind === 'user' || kind === 'user-password') {
             if (r) values.id = r.id
             if (values.password !== values.password_confirmation) {
               setError(t('Passwords do not match.', 'ពាក្យសម្ងាត់ទាំងពីរមិនដូចគ្នាទេ។'))
@@ -171,12 +173,11 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
                 </select>
               </label>
               {field('joined', 'Start date', r?.joined || today, 'date')}
-              {data.actions.includes('payroll') &&
-                field('salary', t('Base salary') + ' (USD)', r?.salary ?? 0, 'number')}
-              <div className="wide login-note">
-                <small>{t('Employee login link', 'តំណចូលគណនីបុគ្គលិក')}</small>
-                <strong>{window.location.origin}/</strong>
-              </div>
+              {data.actions.includes('payroll') && (
+                <div className="wide">
+                  {field('salary', t('Base salary') + ' (USD)', r?.salary ?? 0, 'number')}
+                </div>
+              )}
             </>
           )}
           {kind === 'user' && (
@@ -185,19 +186,33 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
               {field('email', 'Email', '', 'email')}
             </>
           )}
-          {(kind === 'employee' || kind === 'user') && (
+          {kind === 'user-password' && member && (
+            <>
+              <div className="wide">
+                <Person name={member.name} sub={member.email} />
+              </div>
+              <label className="wide">
+                {t('Your current password', 'ពាក្យសម្ងាត់បច្ចុប្បន្នរបស់អ្នក')} · {t(data.role)}
+                <input type="password" name="current_password" autoComplete="current-password" minLength={8} required />
+              </label>
+              <small className="wide">
+                {t('Set a new password for', 'កំណត់ពាក្យសម្ងាត់ថ្មីសម្រាប់')} {member.email}
+              </small>
+            </>
+          )}
+          {(kind === 'employee' || kind === 'user' || kind === 'user-password') && (
             <>
               <label>
-                {r?.login_status === 'Active' ? t('New password', 'ពាក្យសម្ងាត់ថ្មី') : t('Password')}
+                {kind === 'user-password' || r?.login_status === 'Active' ? t('New password', 'ពាក្យសម្ងាត់ថ្មី') : t('Password')}
                 <input
                   type="password"
                   name="password"
                   autoComplete="new-password"
-                  minLength={10}
+                  minLength={8}
                   maxLength={72}
                   required={!r}
                   onChange={(e) => setChangingPassword(Boolean(e.target.value))}
-                  placeholder={t('At least 10 characters', 'យ៉ាងតិច ១០ តួ')}
+                  placeholder={t('At least 8 characters', 'យ៉ាងតិច ៨ តួអក្សរ')}
                 />
               </label>
               <label>
@@ -206,7 +221,7 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
                   type="password"
                   name="password_confirmation"
                   autoComplete="new-password"
-                  minLength={10}
+                  minLength={8}
                   maxLength={72}
                   required={!r || changingPassword}
                 />
@@ -234,8 +249,14 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
           {kind === 'member' && (
             <>
               {member ? (
-                <div className="wide">
+                <div className="wide split member-identity">
                   <Person name={member.name} sub={member.email} />
+                  {!removing && data.actions.includes('resetUserPassword') && (
+                    <button type="button" className="link" disabled={busy}
+                      onClick={() => open({ kind: 'user-password', member })}>
+                      <KeyRound size={15} /> {t('Reset password')}
+                    </button>
+                  )}
                 </div>
               ) : (
                 <AccountPicker company={company.id} data={data} selected={account} busy={busy} choose={(next) => {
@@ -334,7 +355,7 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
           </p>
         )}
         <footer>
-          {member && !removing && (
+          {kind === 'member' && member && !removing && (
             <button type="button" className="danger" disabled={busy} onClick={() => {
               setError('')
               setRemoving(true)
@@ -365,7 +386,7 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
             </>
           ) : (
             <button className="primary" disabled={busy || awaitingSelection}>
-              {busy ? '…' : t(kind === 'user' ? 'Create user' : kind === 'archive' ? 'Archive' : 'Save')}
+              {busy ? '…' : t(['user', 'user-password', 'archive'].includes(kind) ? title : 'Save')}
             </button>
           )}
         </footer>

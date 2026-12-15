@@ -166,7 +166,7 @@ header {
   max-width: 100%;
 }
 header .search {
-  width: min(365px, 42%);
+  width: 42%;
   background: #f8fafd;
   margin-right: auto;
 }

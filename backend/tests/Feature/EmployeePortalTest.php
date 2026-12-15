@@ -204,11 +204,19 @@ class EmployeePortalTest extends TestCase
         $this->onboard();
         $fields = ['name' => 'Other', 'email' => 'other@example.com', 'department_id' => 1,
             'position' => 'Chef', 'joined' => '2026-01-01'];
-        foreach ([[], ['password' => 'short', 'password_confirmation' => 'short'],
+        foreach ([[], ['password' => '1234567', 'password_confirmation' => '1234567'],
             ['password' => 'staff-example', 'password_confirmation' => 'other-example']] as $invalid) {
             $this->postJson('/api/companies/1/employee', $fields + $invalid)->assertUnprocessable()->assertJsonValidationErrors('password');
         }
         $this->assertDatabaseCount('employees', 1);
+        $this->postJson('/api/companies/1/employee', $fields + [
+            'password' => '12345678', 'password_confirmation' => '12345678',
+        ])->assertOk();
+        $this->postJson('/api/logout')->assertOk();
+        $identity = ['name' => $fields['name'], 'email' => $fields['email']];
+        $this->postJson('/api/login', $identity + ['password' => '1234567'])->assertJsonValidationErrors('password');
+        $this->postJson('/api/login', $identity + ['password' => '12345678'])->assertOk()
+            ->assertJsonPath('employee.name', $fields['name']);
     }
 
     public function test_profile_edits_reset_and_archiving(): void

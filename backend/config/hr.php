@@ -2,7 +2,7 @@
 
 $read = ['view:employees', 'view:attendance', 'view:leaves'];
 $hrActions = [...$read, 'department', 'employee', 'archive', 'attendance', 'locations', 'leaves', 'decision'];
-$adminActions = [...$hrActions, 'view:payroll', 'payroll', 'settings', 'rolePermissions', 'createUser'];
+$adminActions = [...$hrActions, 'view:payroll', 'payroll', 'view:users', 'settings', 'rolePermissions', 'createUser', 'resetUserPassword'];
 $staffRoles = ['Viewer', 'HR', 'Manager', 'Attendance Officer'];
 
 return [
@@ -11,7 +11,7 @@ return [
         'Owner' => $adminActions,
         'Admin' => $adminActions,
         'HR' => $hrActions,
-        'Manager' => [...$read, 'decision'],
+        'Manager' => [...$read, 'decision', 'view:users'],
         'Attendance Officer' => [...$read, 'attendance'],
         'Viewer' => $read,
     ],
@@ -29,6 +29,7 @@ return [
         'decision' => ['view:leaves'],
         'view:payroll' => [],
         'payroll' => ['view:payroll'],
+        'view:users' => [],
     ],
     'assignable_roles' => [
         'Owner' => [...$staffRoles, 'Admin'],
