@@ -83,9 +83,9 @@ export default function UserManagement({ company, user, data, open }: Props) {
                 {!manage || !assignableRoles.includes(member.role) ? (
                   <span
                     className="locked"
-                    title={!manage ? t('Read only', 'មើលបានតែប៉ុណ្ណោះ') : t(member.role === 'Owner'
-                      ? 'Owner access cannot be changed.'
-                      : 'Only the owner can manage admins.')}
+                    title={!manage ? t('Read only', 'មើលបានតែប៉ុណ្ណោះ') : t(member.role === 'SuperAdmin'
+                      ? 'SuperAdmin access cannot be changed.'
+                      : 'Only the SuperAdmin can manage admins.')}
                   >
                     <LockKeyhole size={15} />
                     {t('Locked', 'ចាក់សោ')}

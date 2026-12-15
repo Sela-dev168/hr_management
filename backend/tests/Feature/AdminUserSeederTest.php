@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Database\Seeders\AdminUserSeeder;
-use Database\Seeders\OwnerSeeder;
+use Database\Seeders\SuperAdminSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -16,20 +16,20 @@ class AdminUserSeederTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_default_local_seeding_creates_only_owner_and_admin_and_preserves_credentials(): void
+    public function test_default_local_seeding_creates_only_superadmin_and_admin_and_preserves_credentials(): void
     {
         $this->app->instance('env', 'local');
-        $owner = ['name' => 'Owner', 'email' => 'owner@example.com', 'company' => 'HR', 'password' => Str::random(8)];
+        $superAdmin = ['name' => 'SuperAdmin', 'email' => 'superadmin@example.com', 'company' => 'HR', 'password' => Str::random(8)];
         $admin = ['name' => 'Operator', 'email' => 'operator@example.com', 'password' => Str::random(8)];
-        config(['seed.owner' => $owner, 'seed.admin' => $admin]);
+        config(['seed.superadmin' => $superAdmin, 'seed.admin' => $admin]);
         $this->seed();
-        config(['seed.owner.password' => Str::random(12), 'seed.admin.password' => Str::random(12)]);
+        config(['seed.superadmin.password' => Str::random(12), 'seed.admin.password' => Str::random(12)]);
         $this->seed();
 
         $this->assertDatabaseCount('users', 2);
         $this->assertDatabaseCount('memberships', 2);
-        $this->assertDatabaseHas('memberships', ['role' => 'Owner']);
-        $this->assertTrue(Hash::check($owner['password'], User::where('email', $owner['email'])->firstOrFail()->password));
+        $this->assertDatabaseHas('memberships', ['role' => 'SuperAdmin']);
+        $this->assertTrue(Hash::check($superAdmin['password'], User::where('email', $superAdmin['email'])->firstOrFail()->password));
         foreach (['employees', 'departments', 'attendance', 'leaves', 'payroll'] as $table) {
             $this->assertDatabaseCount($table, 0);
         }
@@ -38,18 +38,18 @@ class AdminUserSeederTest extends TestCase
             ->assertJsonPath('demo', false);
     }
 
-    public function test_owner_seed_rejects_passwords_under_eight_characters(): void
+    public function test_superadmin_seed_rejects_passwords_under_eight_characters(): void
     {
-        config(['seed.owner' => [
-            'name' => 'Owner', 'email' => 'owner@example.com', 'company' => 'HR', 'password' => Str::random(7),
+        config(['seed.superadmin' => [
+            'name' => 'SuperAdmin', 'email' => 'superadmin@example.com', 'company' => 'HR', 'password' => Str::random(7),
         ]]);
         $this->expectException(ValidationException::class);
-        (new OwnerSeeder)->run();
+        (new SuperAdminSeeder)->run();
     }
 
     public function test_existing_account_is_not_promoted(): void
     {
-        $this->loginOwner('owner@example.com');
+        $this->loginSuperAdmin('superadmin@example.com');
         $existing = User::create(['name' => 'Existing', 'email' => 'Admin@example.com', 'password' => Str::random(16)]);
         config(['seed.admin' => ['name' => 'Admin', 'email' => 'admin@example.com', 'password' => Str::random(8)]]);
         $this->seed(AdminUserSeeder::class);
@@ -60,7 +60,7 @@ class AdminUserSeederTest extends TestCase
 
     public function test_existing_employee_email_is_skipped(): void
     {
-        $company = $this->loginOwner('owner@example.com');
+        $company = $this->loginSuperAdmin('superadmin@example.com');
         DB::table('employees')->insert([
             'company_id' => $company, 'department_id' => DB::table('departments')->value('id'),
             'name' => 'Employee', 'position' => 'Analyst', 'email' => 'admin@example.com',

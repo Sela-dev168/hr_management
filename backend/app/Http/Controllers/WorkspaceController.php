@@ -78,7 +78,7 @@ class WorkspaceController extends Controller
         $assignable = config('hr.assignable_roles')[$role] ?? [];
         $members = in_array('view:users', $actions, true) ? $this->rows('memberships', $company)
             ->join('users', 'user_id', '=', 'users.id')
-            ->orderByRaw("case when role = 'Owner' then 0 else 1 end")->orderBy('name')->orderBy('user_id')
+            ->orderByRaw("case when role = 'SuperAdmin' then 0 else 1 end")->orderBy('name')->orderBy('user_id')
             ->get(['user_id', 'name', 'email', 'role']) : [];
 
         return ['days' => $days, 'departments' => $departments, 'pending' => (int) $requestCounts?->pending,
@@ -447,8 +447,8 @@ class WorkspaceController extends Controller
                 ->where('demo', true)->where('user_id', $id)->exists(), 'Choose another registered account.');
             $key = ['company_id' => $company, 'user_id' => $id];
             $current = DB::table('memberships')->where($key)->value('role');
-            $this->reject($current === 'Owner', 'Owner access cannot be changed.');
-            $this->reject($current !== null && ! in_array($current, $assignable, true), 'Only the owner can manage admins.');
+            $this->reject($current === 'SuperAdmin', 'SuperAdmin access cannot be changed.');
+            $this->reject($current !== null && ! in_array($current, $assignable, true), 'Only the SuperAdmin can manage admins.');
             $this->reject(array_key_exists('previous_role', $data) && $data['previous_role'] !== $current,
                 'Access changed. Reopen the account list and try again.');
             if ($data['role'] === 'Remove') {

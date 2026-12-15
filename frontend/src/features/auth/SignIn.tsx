@@ -106,8 +106,8 @@ export default function SignIn({ session, loadingError, update, toggle }: Props)
         )}
         {loginError === 'Check your name, email and password.' && (
           <small>{t(
-            'Forgot your password? Ask your company owner or admin to reset it.',
-            'ភ្លេចពាក្យសម្ងាត់? សូមទាក់ទងម្ចាស់ក្រុមហ៊ុន ឬ Admin ដើម្បីកំណត់ពាក្យសម្ងាត់ថ្មី។',
+            'Forgot your password? Ask your SuperAdmin or Admin to reset it.',
+            'ភ្លេចពាក្យសម្ងាត់? សូមទាក់ទង SuperAdmin ឬ Admin ដើម្បីកំណត់ពាក្យសម្ងាត់ថ្មី។',
           )}</small>
         )}
       </section>

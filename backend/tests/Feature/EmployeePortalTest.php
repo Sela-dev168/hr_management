@@ -16,7 +16,7 @@ class EmployeePortalTest extends TestCase
     private function onboard(): array
     {
         $this->travelTo(Carbon::parse('2026-12-13 08:30:15'));
-        $this->loginOwner('owner@example.com', 'Sunrise', 'a-test-password');
+        $this->loginSuperAdmin('superadmin@example.com', 'Sunrise', 'a-test-password');
         $this->postJson('/api/companies/1/employee', [
             'name' => 'Sok Dara', 'email' => 'Dara@gmail.com', 'department_id' => 1,
             'position' => 'Supervisor', 'joined' => '2026-12-01',
@@ -51,7 +51,7 @@ class EmployeePortalTest extends TestCase
     public function test_shared_name_and_email_do_not_give_an_employee_workspace_access(): void
     {
         $this->onboard();
-        $identity = ['name' => 'Owner', 'email' => 'owner@example.com'];
+        $identity = ['name' => 'SuperAdmin', 'email' => 'superadmin@example.com'];
         $this->postJson('/api/companies/1/employee', $identity + [
             'position' => 'Designer', 'department_id' => 1, 'joined' => '2026-12-01',
             'password' => 'staff-password', 'password_confirmation' => 'staff-password',
@@ -63,7 +63,7 @@ class EmployeePortalTest extends TestCase
         $this->getJson('/api/companies/1/dashboard')->assertUnauthorized();
         $this->postJson('/api/logout')->assertOk();
         $this->postJson('/api/login', $identity + ['password' => 'a-test-password'])->assertOk()
-            ->assertJsonPath('employee', null)->assertJsonPath('companies.0.role', 'Owner');
+            ->assertJsonPath('employee', null)->assertJsonPath('companies.0.role', 'SuperAdmin');
     }
 
     public function test_manual_punches_are_personal_and_persist_across_login(): void
@@ -87,7 +87,7 @@ class EmployeePortalTest extends TestCase
         $this->postJson('/api/employee/check-out', self::LOCATION)->assertUnprocessable();
         $this->assertDatabaseCount('attendance', 1);
         $this->postJson('/api/logout');
-        $this->postJson('/api/login', ['name' => 'Owner', 'email' => 'owner@example.com', 'password' => 'a-test-password'])->assertOk();
+        $this->postJson('/api/login', ['name' => 'SuperAdmin', 'email' => 'superadmin@example.com', 'password' => 'a-test-password'])->assertOk();
         $this->getJson('/api/companies/1/attendance')->assertJsonPath('data.0.check_in', '08:30:15')
             ->assertJsonPath('data.0.check_out', '16:30:15');
     }
@@ -116,7 +116,7 @@ class EmployeePortalTest extends TestCase
             ->assertJsonPath('employee.history.2.check_out', '09:30:15');
         $this->assertDatabaseCount('attendance', 3);
         $this->postJson('/api/logout')->assertOk();
-        $this->postJson('/api/login', ['name' => 'Owner', 'email' => 'owner@example.com', 'password' => 'a-test-password'])->assertOk();
+        $this->postJson('/api/login', ['name' => 'SuperAdmin', 'email' => 'superadmin@example.com', 'password' => 'a-test-password'])->assertOk();
         $this->getJson('/api/companies/1/dashboard')->assertJsonPath('days.13.present', 1);
         $this->getJson('/api/companies/1/attendance')->assertJsonCount(3, 'data')
             ->assertJsonPath('total', 3)
@@ -181,7 +181,7 @@ class EmployeePortalTest extends TestCase
             ->assertJsonPath('check_out_location', $end);
         $this->postJson('/api/logout')->assertOk();
         $this->getJson("/api/employee/attendance/$id")->assertUnauthorized();
-        $this->postJson('/api/login', ['name' => 'Owner', 'email' => 'owner@example.com', 'password' => 'a-test-password'])->assertOk();
+        $this->postJson('/api/login', ['name' => 'SuperAdmin', 'email' => 'superadmin@example.com', 'password' => 'a-test-password'])->assertOk();
         $this->getJson('/api/companies/1/attendance')->assertJsonMissingPath('data.1.check_in_location');
         $this->getJson("/api/companies/1/attendance/$id")->assertOk()->assertJsonPath('check_out_location.latitude', $end['latitude']);
         $other = $this->legacyCompany(auth()->id());
@@ -258,7 +258,7 @@ class EmployeePortalTest extends TestCase
         $this->postJson('/api/login', $other)->assertOk();
         $this->getJson($path.'?employee_id=1')->assertJsonCount(0, 'data');
         $this->postJson('/api/logout')->assertOk();
-        $this->postJson('/api/login', ['name' => 'Owner', 'email' => 'owner@example.com', 'password' => 'a-test-password'])->assertOk();
+        $this->postJson('/api/login', ['name' => 'SuperAdmin', 'email' => 'superadmin@example.com', 'password' => 'a-test-password'])->assertOk();
         $this->getJson('/api/companies/1/dashboard')->assertJsonPath('pending', 1);
         $this->getJson('/api/companies/1/leaves?status=Pending')->assertJsonPath('data.0.name', $login['name'])
             ->assertJsonPath('data.0.id', $id);
@@ -287,7 +287,7 @@ class EmployeePortalTest extends TestCase
         $this->postJson($path, $leave)->assertOk();
         $this->postJson($path, ['end' => '2026-12-19'] + $leave)->assertJsonValidationErrors('start');
         $this->postJson('/api/logout')->assertOk();
-        $this->postJson('/api/login', ['name' => 'Owner', 'email' => 'owner@example.com', 'password' => 'a-test-password'])->assertOk();
+        $this->postJson('/api/login', ['name' => 'SuperAdmin', 'email' => 'superadmin@example.com', 'password' => 'a-test-password'])->assertOk();
         $this->postJson('/api/companies/1/decision', ['id' => 1, 'employee_id' => 1, 'status' => 'Rejected'])->assertOk();
         $this->postJson('/api/login', $login)->assertOk()->assertJsonPath('employee.notifications.0.status', 'Rejected');
         $this->postJson($path, $leave)->assertOk();

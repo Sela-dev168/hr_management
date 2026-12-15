@@ -7,16 +7,16 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
-class OwnerSeeder extends Seeder
+class SuperAdminSeeder extends Seeder
 {
     public function run(): void
     {
-        $owner = config('seed.owner');
-        if (DB::table('companies')->exists() || ! array_filter($owner, fn (mixed $value): bool => filled($value))) {
+        $superAdmin = config('seed.superadmin');
+        if (DB::table('companies')->exists() || ! array_filter($superAdmin, fn (mixed $value): bool => filled($value))) {
             return;
         }
-        $owner['email'] = strtolower(trim((string) $owner['email']));
-        $data = Validator::make($owner, [
+        $superAdmin['email'] = strtolower(trim((string) $superAdmin['email']));
+        $data = Validator::make($superAdmin, [
             'name' => 'required|string|max:100',
             'email' => 'required|email|max:200|not_in:dara@demo.example',
             'password' => 'required|string|min:8|max:72',
@@ -30,7 +30,7 @@ class OwnerSeeder extends Seeder
             if ($user->wasRecentlyCreated) {
                 $company = config('hr.company_id');
                 DB::table('companies')->insert(['id' => $company, 'name' => $data['company']]);
-                DB::table('memberships')->insert(['company_id' => $company, 'user_id' => $user->id, 'role' => 'Owner']);
+                DB::table('memberships')->insert(['company_id' => $company, 'user_id' => $user->id, 'role' => 'SuperAdmin']);
             }
         });
     }

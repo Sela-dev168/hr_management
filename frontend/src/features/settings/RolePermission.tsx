@@ -6,7 +6,7 @@ import { api, prefix } from '@/api/client'
 import { useText } from '@/i18n/useText'
 import type { Company, Overview } from '@/types'
 
-const icons = { Owner: Crown, Admin: ShieldCheck, HR: Users, Manager: CalendarCheck, 'Attendance Officer': Clock3, Viewer: Eye }
+const icons = { SuperAdmin: Crown, Admin: ShieldCheck, HR: Users, Manager: CalendarCheck, 'Attendance Officer': Clock3, Viewer: Eye }
 
 type Props = {
   company: Company
@@ -154,9 +154,9 @@ export default function RolePermission({ company, data, token, saved }: Props) {
             'Changes apply to everyone with this role. Required permissions are selected automatically.',
             'ការកែប្រែមានប្រសិទ្ធភាពលើគ្រប់គណនីដែលមានតួនាទីនេះ។ ប្រព័ន្ធនឹងជ្រើសសិទ្ធិដែលចាំបាច់ឱ្យដោយស្វ័យប្រវត្តិ។',
           ) : data.actions.includes('settings') ? t(
-            'Owner and Admin have full access. Only the owner can grant or revoke admin access.',
-            'Owner និង Admin មានសិទ្ធិពេញលេញ។ មានតែម្ចាស់ក្រុមហ៊ុនអាចផ្ដល់ ឬដកសិទ្ធិ Admin។',
-          ) : t('Your permissions are managed by the owner or an admin.', 'ម្ចាស់ក្រុមហ៊ុន ឬ Admin ជាអ្នកកំណត់សិទ្ធិរបស់អ្នក។')}
+            'SuperAdmin and Admin have full access. Only the SuperAdmin can grant or revoke admin access.',
+            'SuperAdmin និង Admin មានសិទ្ធិពេញលេញ។ មានតែ SuperAdmin អាចផ្ដល់ ឬដកសិទ្ធិ Admin។',
+          ) : t('Your permissions are managed by the SuperAdmin or an Admin.', 'SuperAdmin ឬ Admin ជាអ្នកកំណត់សិទ្ធិរបស់អ្នក។')}
         </p>
         <div className="permission-grid">
           {groups.map(({ name, icon: Icon, options }) => (

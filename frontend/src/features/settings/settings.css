@@ -30,7 +30,7 @@
   font-size: 13px;
   color: #5d6d85;
 }
-.settings [data-role='Owner'] {
+.settings [data-role='SuperAdmin'] {
   color: #2955cd;
   background: #eaf0ff;
 }

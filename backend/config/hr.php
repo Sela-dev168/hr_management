@@ -8,7 +8,7 @@ $staffRoles = ['Viewer', 'HR', 'Manager', 'Attendance Officer'];
 return [
     'company_id' => (int) env('HR_COMPANY_ID', 1),
     'role_actions' => [
-        'Owner' => $adminActions,
+        'SuperAdmin' => $adminActions,
         'Admin' => $adminActions,
         'HR' => $hrActions,
         'Manager' => [...$read, 'decision', 'view:users'],
@@ -32,7 +32,7 @@ return [
         'view:users' => [],
     ],
     'assignable_roles' => [
-        'Owner' => [...$staffRoles, 'Admin'],
+        'SuperAdmin' => [...$staffRoles, 'Admin'],
         'Admin' => $staffRoles,
     ],
 ];

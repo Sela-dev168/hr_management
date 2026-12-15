@@ -27,7 +27,7 @@ class AdminUserSeeder extends Seeder
         DB::transaction(function () use ($data): void {
             $company = config('hr.company_id');
             if (! DB::table('companies')->where('id', $company)->where('demo', false)->lockForUpdate()->first()) {
-                $this->command?->warn('Seed a private company owner before creating the local admin.');
+                $this->command?->warn('Seed a private company SuperAdmin before creating the local admin.');
 
                 return;
             }

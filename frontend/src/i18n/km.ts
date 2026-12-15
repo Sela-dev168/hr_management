@@ -47,7 +47,7 @@ export const words: Record<string, string> = {
   Personal: 'ផ្ទាល់ខ្លួន',
   Unpaid: 'ឥតប្រាក់ខែ',
   Parental: 'មាតុបិតា',
-  Owner: 'ម្ចាស់ក្រុមហ៊ុន',
+  SuperAdmin: 'SuperAdmin',
   Admin: 'អ្នកគ្រប់គ្រងប្រព័ន្ធ',
   Viewer: 'អ្នកមើល',
   HR: 'ធនធានមនុស្ស',
@@ -103,6 +103,6 @@ export const words: Record<string, string> = {
   'Rename company': 'កែឈ្មោះក្រុមហ៊ុន',
   'Choose another registered account.': 'សូមប្រើអ៊ីមែលគណនីផ្សេងដែលមានក្នុងប្រព័ន្ធរួចហើយ។',
   'Access changed. Reopen the account list and try again.': 'សិទ្ធិបានផ្លាស់ប្ដូរ។ សូមបើកបញ្ជីគណនីឡើងវិញ ហើយសាកម្ដងទៀត។',
-  'Owner access cannot be changed.': 'មិនអាចកែ ឬដកសិទ្ធិម្ចាស់ក្រុមហ៊ុនបានទេ។',
-  'Only the owner can manage admins.': 'មានតែម្ចាស់ក្រុមហ៊ុនទេដែលអាចគ្រប់គ្រងសិទ្ធិ Admin បាន។',
+  'SuperAdmin access cannot be changed.': 'មិនអាចកែ ឬដកសិទ្ធិ SuperAdmin បានទេ។',
+  'Only the SuperAdmin can manage admins.': 'មានតែ SuperAdmin ទេដែលអាចគ្រប់គ្រងសិទ្ធិ Admin បាន។',
 }

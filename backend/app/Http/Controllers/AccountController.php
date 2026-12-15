@@ -34,7 +34,7 @@ class AccountController extends Controller
     {
         abort_unless(app()->isLocal(), 404);
         $id = DB::table('memberships')->join('companies', 'companies.id', '=', 'company_id')
-            ->where('company_id', config('hr.company_id'))->where('demo', true)->where('role', 'Owner')->value('user_id');
+            ->where('company_id', config('hr.company_id'))->where('demo', true)->where('role', 'SuperAdmin')->value('user_id');
         abort_unless($id, 404);
         Auth::loginUsingId($id);
         $request->session()->regenerate();
