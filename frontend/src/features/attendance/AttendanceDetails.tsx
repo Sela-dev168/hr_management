@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
 import { ExternalLink, MapPin, MapPinOff, X } from 'lucide-react'
-import { api, useText } from './data'
-import { Person } from './Common'
-import './attendance.css'
+import { useEffect, useRef, useState } from 'react'
+import { api } from '@/api/client'
+import { Person } from '@/components/ui'
+import { useText } from '@/i18n/useText'
 
 type Point = { latitude: number; longitude: number; accuracy: number | null; original_time?: string }
 type Details = {

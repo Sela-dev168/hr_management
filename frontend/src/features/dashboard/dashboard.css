@@ -1,0 +1,202 @@
+.stats,
+.panels,
+.tiles {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.stat {
+  padding: 18px 19px;
+}
+.stat .row {
+  font-size: 13.5px;
+  font-weight: 560;
+  color: #53617a;
+}
+.stat b,
+.donut b {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -1.2px;
+}
+.stat .split {
+  align-items: flex-end;
+  margin: 8px 0 3px;
+}
+.stat small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.stat small span {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 630;
+}
+.stat small svg {
+  width: 15px;
+  height: 15px;
+}
+.positive {
+  color: #099b78;
+}
+.negative {
+  color: #ec5268;
+}
+.spark {
+  width: 46%;
+  max-width: 128px;
+  overflow: visible;
+}
+.panels {
+  margin-top: var(--gap);
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+.panels > section:nth-child(-n + 2) {
+  min-height: 326px;
+}
+.select {
+  position: relative;
+}
+.select select {
+  appearance: none;
+  padding: 0 29px 0 11px;
+  height: 32px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 510;
+}
+.select svg {
+  position: absolute;
+  right: 9px;
+  top: 9px;
+  pointer-events: none;
+}
+.legend,
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #62718c;
+}
+.legend {
+  margin: 14px 0 24px;
+  gap: 19px;
+}
+i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 100%;
+}
+.plot {
+  position: relative;
+  margin: 0 0 30px 36px;
+  height: 164px;
+  display: flex;
+}
+.gridline {
+  position: absolute;
+  width: 100%;
+  border-top: 1px dashed #e3e8f0;
+}
+.gridline span,
+.bar > span {
+  font-size: 11.5px;
+  color: #77859c;
+  position: absolute;
+}
+.gridline span {
+  right: calc(100% + 12px);
+  transform: translateY(-50%);
+}
+.bar {
+  flex: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+}
+.barfill {
+  width: 52%;
+  max-width: 40px;
+  border-radius: 6px 6px 0 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column-reverse;
+}
+.bar > span {
+  top: calc(100% + 10px);
+}
+.tip {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  top: 12%;
+  white-space: nowrap;
+  background: #142344ed;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.8;
+  padding: 10px 14px;
+  color: white;
+  pointer-events: none;
+}
+.bar:hover .tip,
+.bar:focus .tip {
+  display: block;
+}
+.breakdown {
+  display: flex;
+  gap: 7%;
+  align-items: center;
+  min-height: 240px;
+  justify-content: center;
+  padding-top: 15px;
+}
+.donut {
+  position: relative;
+  width: 46%;
+  max-width: 218px;
+  flex-shrink: 0;
+}
+.donut svg {
+  width: 100%;
+  display: block;
+}
+.donut div {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  pointer-events: none;
+}
+.donut b {
+  line-height: 1.2;
+}
+.donut small {
+  font-size: 12px;
+}
+.deptlist {
+  flex: 1;
+  display: grid;
+  gap: 17px;
+}
+.deptlist button {
+  font-size: 12.5px;
+  color: #53617a;
+  font-weight: 470;
+  overflow-wrap: anywhere;
+}
+.deptlist button:hover {
+  color: var(--blue);
+}
+.deptlist strong {
+  margin-left: auto;
+  color: #1c2942;
+}

@@ -1,8 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react'
 import { CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, History, Send } from 'lucide-react'
-import { api, useText, type EmployeeProfile, type FormValues, type List } from './data'
-import { Badge } from './Common'
-import LeaveFields from './LeaveFields'
+import { useEffect, useState, type FormEvent } from 'react'
+import { api } from '@/api/client'
+import { Badge } from '@/components/ui'
+import LeaveFields from '@/features/leaves/LeaveFields'
+import { useText } from '@/i18n/useText'
+import type { EmployeeProfile, FormValues, List } from '@/types'
 
 type Leave = {
   id: number

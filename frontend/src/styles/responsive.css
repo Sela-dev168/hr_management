@@ -1,0 +1,408 @@
+@media (min-width: 1550px) {
+  :root {
+    --side: 265px;
+    --gap: 24px;
+  }
+  main {
+    padding: 34px 40px;
+  }
+  .stat {
+    padding: 22px;
+  }
+  section {
+    padding: 25px;
+  }
+  .breakdown {
+    min-height: 260px;
+  }
+  .plot {
+    height: 190px;
+  }
+  .deptlist button,
+  .stat .row {
+    font-size: 14px;
+  }
+}
+@media (max-width: 1240px) {
+  :root {
+    --side: 214px;
+    --gap: 15px;
+  }
+  aside {
+    padding: 21px 12px;
+  }
+  main {
+    padding: 23px 21px;
+  }
+  header {
+    padding: 0 21px;
+  }
+  section,
+  .stat {
+    padding: 16px;
+  }
+  .breakdown {
+    gap: 4%;
+  }
+  .deptlist button {
+    font-size: 12px;
+  }
+  .panels {
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  }
+  .stat .row {
+    font-size: 13px;
+    gap: 7px;
+  }
+  .listrow small {
+    font-size: 11px;
+  }
+  .symbol {
+    width: 33px;
+    height: 33px;
+  }
+  .stat b {
+    font-size: 29px;
+  }
+}
+@media (max-width: 1080px) {
+  :root {
+    --side: 0px;
+  }
+  .mobile {
+    display: inline-flex;
+  }
+  aside {
+    width: 240px;
+    transform: translateX(-105%);
+    transition: transform 0.2s;
+  }
+  aside.visible {
+    transform: none;
+  }
+  .shade {
+    position: fixed;
+    inset: 0;
+    z-index: 7;
+  }
+  header {
+    height: 65px;
+    gap: 14px;
+  }
+}
+@media (max-width: 870px) {
+  .panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stats,
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .deptlist {
+    max-width: 280px;
+  }
+  .breakdown {
+    gap: 10%;
+    padding-top: 4px;
+  }
+  .profile .person div,
+  .profile > svg,
+  kbd {
+    display: none;
+  }
+  .account-summary {
+    display: block;
+  }
+  .profile {
+    padding-left: 12px;
+  }
+  .stat .split {
+    margin-top: 0;
+  }
+  .spark {
+    max-width: 96px;
+  }
+  .panels > section:nth-child(-n + 2) {
+    min-height: auto;
+  }
+}
+@media (max-width: 600px) {
+  :root {
+    --gap: 12px;
+  }
+  main {
+    padding: 18px 13px 36px;
+  }
+  header {
+    height: 60px;
+    gap: 8px;
+    padding: 0 12px;
+  }
+  header .search {
+    flex: 1;
+    min-width: 0;
+    gap: 5px;
+    padding: 0 6px;
+  }
+  header input {
+    font-size: 11.5px;
+    height: 34px;
+  }
+  .profile {
+    border: 0;
+    padding: 0;
+  }
+  .language {
+    gap: 4px;
+    font-size: 12px;
+  }
+  header .language svg {
+    display: none;
+  }
+  .icon {
+    width: 29px;
+  }
+  .heading {
+    margin-bottom: 16px;
+  }
+  .heading small {
+    font-size: 11px;
+    gap: 4px;
+  }
+  h1 {
+    font-size: 21px;
+  }
+  h2 {
+    font-size: 15px;
+  }
+  .primary,
+  .secondary {
+    font-size: 12px;
+    padding: 0 10px;
+    gap: 5px;
+    height: 37px;
+  }
+  .stat {
+    padding: 13px;
+  }
+  .stat .row {
+    font-size: 12px;
+  }
+  .symbol {
+    width: 29px;
+    height: 29px;
+    border-radius: 8px;
+  }
+  .symbol svg {
+    width: 17px;
+  }
+  .stat b,
+  .donut b {
+    font-size: 26px;
+  }
+  .stat small {
+    font-size: 10.5px;
+  }
+  .stat .split {
+    margin-top: 4px;
+  }
+  .spark {
+    width: 49%;
+  }
+  .plot {
+    margin-left: 26px;
+    height: 142px;
+  }
+  .legend {
+    gap: 12px;
+  }
+  .legend span,
+  .select select {
+    font-size: 11px;
+  }
+  .bar > span {
+    font-size: 10.5px;
+  }
+  .breakdown {
+    min-height: 188px;
+    gap: 5%;
+    padding-top: 14px;
+  }
+  .deptlist {
+    gap: 12px;
+  }
+  .deptlist button {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .donut {
+    width: 44%;
+  }
+  .donut small {
+    font-size: 10px;
+  }
+  .listrow {
+    gap: 6px;
+  }
+  .listrow > .person {
+    min-width: 0;
+    flex: 1;
+  }
+  .tiles,
+  .formgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .filters > * {
+    flex: 1;
+  }
+  .filters .search {
+    flex-basis: 100%;
+  }
+  .filters input,
+  .filters select {
+    max-width: 100%;
+  }
+  .person strong {
+    font-size: 12px;
+  }
+  .badge {
+    font-size: 10px;
+  }
+  .auth section,
+  dialog {
+    padding: 19px;
+  }
+  .link {
+    font-size: 12px;
+  }
+  .bar:last-child .tip {
+    right: 0;
+  }
+  .bar:first-of-type .tip {
+    left: 0;
+  }
+}
+header .brand {
+  display: none;
+}
+@media (min-width: 640px) and (max-width: 1080px) {
+  header .brand {
+    display: flex;
+    font-size: 19px;
+  }
+  header .brand svg {
+    width: 29px;
+    margin-right: 4px;
+  }
+  header .search {
+    min-width: 0;
+    width: 36%;
+  }
+}
+@media (min-width: 740px) and (max-width: 870px) {
+  :root {
+    --gap: 12px;
+  }
+  .stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .stat {
+    padding: 13px;
+  }
+  .stat .row {
+    font-size: 12px;
+  }
+  .stat small {
+    font-size: 10.5px;
+  }
+  .stat .symbol {
+    width: 28px;
+    height: 28px;
+  }
+  .panels {
+    grid-template-columns: 1.1fr 1fr;
+  }
+  .panels section {
+    padding: 14px;
+  }
+  .panels h2 {
+    font-size: 14px;
+  }
+  .breakdown {
+    gap: 4%;
+    min-height: 238px;
+  }
+  .deptlist button {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .donut {
+    width: 45%;
+  }
+  .donut b {
+    font-size: 26px;
+  }
+  .listrow > .person {
+    min-width: 0;
+  }
+  .donut small,
+  .select select,
+  .bar > span {
+    font-size: 10px;
+  }
+  .barfill {
+    width: 61%;
+  }
+  .plot {
+    margin-left: 28px;
+  }
+}
+@media (max-width: 390px) {
+  .bar > span {
+    font-size: 9px;
+  }
+  .heading small {
+    font-size: 10px;
+  }
+  .listrow {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 350px) {
+  .stats {
+    grid-template-columns: 1fr;
+  }
+  .heading,
+  .attendance > .split {
+    flex-wrap: wrap;
+  }
+  .breakdown {
+    flex-direction: column;
+  }
+  .deptlist {
+    width: 100%;
+  }
+}
+@media (max-width: 1080px) {
+  aside:not(.visible) {
+    visibility: hidden;
+  }
+}
+@media (max-width: 1200px) {
+  .directory .scroll table {
+    font-size: 12px;
+  }
+  .directory th,
+  .directory td {
+    padding: 12px 9px;
+  }
+}
+.directory td:last-child,
+.directory th:last-child {
+  position: sticky;
+  right: 0;
+  background: white;
+}
+.directory th:last-child {
+  background: #f6f8fc;
+}

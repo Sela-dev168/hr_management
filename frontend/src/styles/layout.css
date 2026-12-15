@@ -1,0 +1,253 @@
+aside {
+  background: white;
+  width: var(--side);
+  border-right: 1px solid var(--line);
+  position: fixed;
+  inset: 0 auto 0 0;
+  padding: 23px 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  z-index: 8;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  font-size: 23px;
+  letter-spacing: -1px;
+  font-weight: 760;
+  color: #172443;
+}
+aside .brand {
+  padding-left: 10px;
+}
+.brand svg {
+  margin-right: 8px;
+}
+.brand span {
+  color: var(--blue);
+}
+.profile strong,
+.profile small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 150px;
+}
+.profile small {
+  font-size: 11.5px;
+  font-weight: 450;
+}
+.profile > svg {
+  color: #64748b;
+}
+.profile[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+.account-summary {
+  display: none;
+  overflow-wrap: anywhere;
+  padding: 8px 10px 12px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.symbol {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #ecf2ff;
+  color: var(--blue);
+}
+nav {
+  padding-bottom: 32px;
+}
+nav h4 {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  color: #8d99ae;
+  font-weight: 650;
+  letter-spacing: 1.2px;
+  margin: 29px 14px 11px;
+}
+:lang(km) nav h4 {
+  font-size: 12px;
+  letter-spacing: 0;
+}
+nav button {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 0 14px;
+  height: 44px;
+  color: #53617a;
+  gap: 13px;
+  margin-top: 4px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 510;
+}
+nav button svg {
+  width: 19px;
+}
+nav button:hover {
+  background: #f7f9fd;
+}
+nav button.active {
+  background: #eaf0ff;
+  color: var(--blue);
+  font-weight: 640;
+}
+em {
+  margin-left: auto;
+  min-width: 22px;
+  height: 21px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 7px;
+  background: #eef3ff;
+  color: var(--blue);
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 650;
+}
+nav em {
+  background: #fff3df;
+  color: #c87611;
+}
+.clock {
+  margin-top: auto;
+  background: linear-gradient(#f2f7ff, #dbeaff);
+  position: relative;
+  height: 146px;
+  flex-shrink: 0;
+  padding: 15px 16px;
+  border-radius: 13px;
+  overflow: hidden;
+}
+.clock small {
+  font-size: 11.5px;
+  color: #587198;
+}
+.clock strong {
+  font-size: 20px;
+  color: #203d73;
+  letter-spacing: -0.6px;
+}
+.clock svg {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 58%;
+}
+.content {
+  margin-left: var(--side);
+}
+header {
+  height: 74px;
+  background: white;
+  display: flex;
+  align-items: center;
+  gap: 19px;
+  padding: 0 32px;
+  border-bottom: 1px solid var(--line);
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #8592aa;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  max-width: 100%;
+}
+header .search {
+  width: min(365px, 42%);
+  background: #f8fafd;
+  margin-right: auto;
+}
+.search input {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  flex: 1;
+  outline: none;
+  color: #18243b;
+}
+.search:focus-within {
+  border-color: #94b2ff;
+}
+kbd {
+  font: 500 11px 'Inter Variable';
+  background: white;
+  padding: 3px 6px;
+  border: 1px solid #e0e6f0;
+  border-radius: 5px;
+  color: #7e8ba1;
+}
+.language {
+  font-size: 13px;
+  color: #52617c;
+}
+.bell {
+  position: relative;
+}
+.bell i {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  background: #f45970;
+  border: 1.5px solid white;
+  width: 9px;
+  height: 9px;
+}
+.profile {
+  padding-left: 21px;
+  border-left: 1px solid var(--line);
+  gap: 18px;
+}
+.popup {
+  position: relative;
+}
+.dropdown {
+  z-index: 5;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  background: white;
+  padding: 6px;
+  box-shadow: 0 8px 35px #1626471a;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 180px;
+  width: 100%;
+  max-height: 320px;
+  overflow: auto;
+}
+.dropdown button,
+.choices button {
+  padding: 10px;
+  width: 100%;
+  font-size: 13px;
+  justify-content: flex-start;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+main {
+  max-width: 1620px;
+  margin: auto;
+  padding: 28px 32px 45px;
+}
+.heading {
+  margin-bottom: 23px;
+}
+.heading small {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 5px;
+}

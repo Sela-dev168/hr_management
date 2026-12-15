@@ -1,0 +1,187 @@
+.list {
+  padding-bottom: 5px;
+}
+.list > .split {
+  margin-bottom: 12px;
+}
+.list em {
+  vertical-align: middle;
+  margin-left: 4px;
+}
+.listrow {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid #edf0f5;
+  font-size: 13px;
+  font-weight: 450;
+}
+.listrow:nth-child(2) {
+  border: 0;
+}
+button.listrow:hover {
+  background: #f9fbff;
+}
+.listrow small,
+.person small {
+  font-size: 12px;
+  font-weight: 420;
+}
+.person {
+  overflow-wrap: anywhere;
+}
+.person strong {
+  font-size: 13px;
+}
+.listrow .person {
+  min-width: 36%;
+}
+.leave-list {
+  container-type: inline-size;
+}
+@container (max-width: 430px) {
+  .leave-list .listrow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+  }
+  .leave-list .listrow > small {
+    grid-column: 1 / -1;
+    padding-left: 46px;
+  }
+  .leave-list .listrow > .badge {
+    grid-area: 1 / 2;
+  }
+}
+.avatar {
+  height: 36px;
+  width: 36px;
+  border-radius: 100%;
+  display: inline-grid;
+  place-items: center;
+  color: #325fd7;
+  background: #e2ebff;
+  font-size: 12px;
+  font-weight: 660;
+  flex-shrink: 0;
+}
+.a1 {
+  color: #8b48c0;
+  background: #f2e5ff;
+}
+.a2 {
+  color: #16856b;
+  background: #cef6e9;
+}
+.a3 {
+  color: #b45d28;
+  background: #ffe6d2;
+}
+.a4 {
+  color: #b94370;
+  background: #ffe4ef;
+}
+.a5 {
+  color: #05758e;
+  background: #d8f4ff;
+}
+.profile .avatar {
+  color: white;
+  background: #3768eb;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 560;
+  border-radius: 20px;
+  background: #eef2f8;
+  color: #5e7290;
+  white-space: nowrap;
+}
+.badge.Pending,
+.badge.Late {
+  color: #b57209;
+  background: #fff5da;
+}
+.badge.Approved,
+.badge.Active,
+.badge.Present,
+.badge.Recorded {
+  color: #098265;
+  background: #dcf9ee;
+}
+.badge.Rejected,
+.badge.Absent {
+  color: #c94257;
+  background: #ffebee;
+}
+.badge.Onleave {
+  color: #654bc5;
+  background: #f0eaff;
+}
+.tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tiles h2 {
+  margin: 18px 0 9px;
+  overflow-wrap: anywhere;
+}
+.filters,
+.pager,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.filters {
+  margin-bottom: 20px;
+}
+.filters > .search {
+  flex: 1;
+  min-width: 180px;
+}
+.filters select {
+  max-width: 220px;
+}
+.scroll {
+  overflow: auto;
+}
+table {
+  border-collapse: collapse;
+  white-space: nowrap;
+  width: 100%;
+  font-size: 13px;
+}
+th,
+td {
+  padding: 14px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+th {
+  font-weight: 600;
+  background: #f6f8fc;
+  color: #61728a;
+}
+.reason {
+  white-space: normal;
+  min-width: 135px;
+  max-width: 275px;
+  overflow-wrap: anywhere;
+}
+.pager {
+  justify-content: flex-end;
+  font-size: 13px;
+  color: #61718a;
+  margin-top: 15px;
+}
+.pager span {
+  margin-right: auto;
+}

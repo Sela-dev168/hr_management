@@ -1,138 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
-import {
-  api,
-  money,
-  prefix,
-  useText,
-  type Company,
-  type DialogState,
-  type FormValues,
-  type List,
-  type Overview,
-  type Row,
-  type Session,
-} from './data'
-import { Person } from './Common'
-import LeaveFields from './LeaveFields'
-
-type Account = { name: string; email: string; role?: string }
-
-function AccountPicker({ company, data, selected, busy, choose }: {
-  company: number
-  data: Overview
-  selected?: Account
-  busy: boolean
-  choose: (account: Account) => void
-}) {
-  const t = useText()
-  const [available, setAvailable] = useState<Account[]>()
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-  useEffect(() => {
-    let active = true
-    api<Account[]>(prefix(company) + 'available-accounts')
-      .then((accounts) => { if (active) setAvailable(accounts) })
-      .catch(() => { if (active) setFailed(true) })
-    return () => { active = false }
-  }, [company, attempt])
-
-  if (failed) return (
-    <p className="wide error" role="alert">
-      {t('Unable to load accounts.', 'មិនអាចផ្ទុកបញ្ជីគណនីបានទេ។')}{' '}
-      <button type="button" className="link" onClick={() => {
-        setFailed(false)
-        setAttempt(attempt + 1)
-      }}>{t('Retry', 'សាកម្ដងទៀត')}</button>
-    </p>
-  )
-  if (!available) return <p className="wide" role="status">{t('Loading…')}</p>
-  const members = data.members.filter((m) => data.assignable_roles.includes(m.role))
-  const assigned = new Set(data.members.map((m) => m.email))
-  const unassigned = available.filter((a) => !assigned.has(a.email))
-  const accounts = [...unassigned, ...members]
-  if (!accounts.length) return (
-    <p className="wide" role="status">
-      {t('No management accounts available. Employee logins are separate.',
-        'គ្មានគណនីគ្រប់គ្រងដែលអាចជ្រើសបានទេ។ គណនីបុគ្គលិកប្រើដាច់ដោយឡែក។')}
-    </p>
-  )
-  const options = (items: Account[]) => items.map((a) => (
-    <option value={a.email} key={a.email}>{a.email} · {a.name}</option>
-  ))
-  return (
-    <label className="wide">
-      Gmail
-      <select name="email" required disabled={busy} value={selected?.email ?? ''} onChange={(event) => {
-        const account = accounts.find((a) => a.email === event.target.value)
-        if (account) choose(account)
-      }}>
-        <option value="" disabled>{t('Select an account', 'ជ្រើសរើសគណនី')}</option>
-        {unassigned.length > 0 && (
-          <optgroup label={t('Grant access')}>{options(unassigned)}</optgroup>
-        )}
-        {members.length > 0 && (
-          <optgroup label={t('Edit access')}>{options(members)}</optgroup>
-        )}
-      </select>
-    </label>
-  )
-}
-
-function EmployeePicker({ company }: { company: number }) {
-  const t = useText(),
-    [q, setQ] = useState(''),
-    [items, setItems] = useState<Row[]>([]),
-    [selected, setSelected] = useState<Row>()
-  useEffect(() => {
-    let active = true
-    const timer = setTimeout(
-      () =>
-        api<List>(prefix(company) + 'employees?q=' + encodeURIComponent(q))
-          .then((r) => {
-            if (active) setItems(r.data)
-          })
-          .catch(() => {
-            if (active) setItems([])
-          }),
-      180,
-    )
-    return () => {
-      active = false
-      clearTimeout(timer)
-    }
-  }, [company, q])
-  return (
-    <div className="wide">
-      {selected ? (
-        <div className="split">
-          <Person name={selected.name} sub={selected.email} />
-          <button className="link" type="button" onClick={() => setSelected(undefined)}>
-            {t('Edit')}
-          </button>
-        </div>
-      ) : (
-        <>
-          <input
-            type="search"
-            placeholder={t('Search employees…')}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-          <div className="choices">
-            {items.map((r) => (
-              <button type="button" key={r.id} onClick={() => setSelected(r)}>
-                <Person name={r.name} sub={r.email} />
-              </button>
-            ))}
-            {!items.length && <p>{t('No results')}</p>}
-          </div>
-        </>
-      )}
-      <input type="hidden" name="employee_id" value={selected?.id || ''} />
-    </div>
-  )
-}
+import { useEffect, useRef, useState } from 'react'
+import { api, prefix } from '@/api/client'
+import { Person } from '@/components/ui'
+import EmployeePicker from '@/features/directory/EmployeePicker'
+import LeaveFields from '@/features/leaves/LeaveFields'
+import PayrollFields from '@/features/payroll/PayrollFields'
+import AccountPicker, { type Account } from '@/features/users/AccountPicker'
+import { useText } from '@/i18n/useText'
+import type { Company, DialogState, FormValues, Overview, Session } from '@/types'
 
 type Props = {
   modal: DialogState
@@ -144,7 +19,7 @@ type Props = {
   open: (m: DialogState) => void
   saved: (s?: Session, decision?: string) => void
 }
-export default function Modal({ modal, company, data, token, day, close, open, saved }: Props) {
+export default function WorkspaceDialog({ modal, company, data, token, day, close, open, saved }: Props) {
   const t = useText(),
     { kind, row: r, dept, member } = modal
   const ref = useRef<HTMLDialogElement>(null)
@@ -156,9 +31,7 @@ export default function Modal({ modal, company, data, token, day, close, open, s
   const awaitingSelection = kind === 'member' && !removing && (!account || account.role === selectedRole)
   const roleAccess = data.role_permissions[selectedRole] ?? []
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState(''),
-    [bonus, setBonus] = useState(0),
-    [deductions, setDeductions] = useState(0)
+    [error, setError] = useState('')
   const [attendance, setAttendance] = useState(r?.status === 'Unmarked' ? 'Present' : r?.status)
   useEffect(() => {
     ref.current?.showModal()
@@ -453,46 +326,7 @@ export default function Modal({ modal, company, data, token, day, close, open, s
               {r.reason}
             </div>
           )}
-          {kind === 'payroll' && r && (
-            <>
-              <p className="wide">
-                {day.slice(0, 7)} · {t('Base salary')} {money(r.salary)}
-              </p>
-              <label>
-                {t('Bonus')}
-                <input
-                  type="number"
-                  min="0"
-                  step=".01"
-                  required
-                  name="bonus"
-                  defaultValue={0}
-                  onChange={(e) => setBonus(Number(e.target.value))}
-                />
-              </label>
-              <label>
-                {t('Deductions')}
-                <input
-                  type="number"
-                  min="0"
-                  step=".01"
-                  required
-                  name="deductions"
-                  defaultValue={0}
-                  onChange={(e) => setDeductions(Number(e.target.value))}
-                />
-              </label>
-              <strong className="wide">
-                {t('Net pay')} · {money(Number(r.salary) + bonus - deductions)}
-              </strong>
-              <small className="wide">
-                {t(
-                  'Final record only. No automatic tax calculation or payment.',
-                  'កត់ត្រាចុងក្រោយតែប៉ុណ្ណោះ។ មិនគណនាពន្ធ ឬផ្ទេរប្រាក់ស្វ័យប្រវត្តិទេ។',
-                )}
-              </small>
-            </>
-          )}
+          {kind === 'payroll' && r && <PayrollFields day={day} salary={r.salary} />}
         </div>
         {error && (
           <p className="error" role="alert">

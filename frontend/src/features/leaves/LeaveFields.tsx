@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useText } from './data'
+import { useText } from '@/i18n/useText'
 
 export default function LeaveFields({ today, joined }: { today: string; joined?: string }) {
   const t = useText()

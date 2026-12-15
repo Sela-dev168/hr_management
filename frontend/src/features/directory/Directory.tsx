@@ -1,36 +1,26 @@
-import { useEffect, useState } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
   Download,
   MapPin,
-  Pencil,
   RefreshCw,
   Search,
-  Users,
 } from 'lucide-react'
-import AttendanceDetails from './AttendanceDetails'
-import {
-  api,
-  colors,
-  csv,
-  money,
-  prefix,
-  useText,
-  type Company,
-  type DialogState,
-  type List,
-  type Overview,
-  type Section,
-} from './data'
-import { Badge, Empty, Person } from './Common'
+import { useEffect, useState } from 'react'
+import { api, prefix } from '@/api/client'
+import { Badge, Empty, Person } from '@/components/ui'
+import AttendanceDetails from '@/features/attendance/AttendanceDetails'
+import { useRefresh } from '@/hooks/useRefresh'
+import { useText } from '@/i18n/useText'
+import type { Company, DialogState, List, Overview } from '@/types'
+import { csv } from '@/utils/csv'
+import { money } from '@/utils/format'
 
 type Props = {
-  section: Exclude<Section, 'dashboard' | 'settings' | 'users'>
+  section: 'employees' | 'attendance' | 'leaves' | 'payroll'
   company: Company
   data: Overview
   open: (d: DialogState) => void
-  go: (s: Section, filter?: string) => void
   filter: string
   search: string
   reviewedLeave?: number
@@ -42,7 +32,6 @@ export default function Directory({
   company,
   data,
   open,
-  go,
   filter,
   search,
   reviewedLeave,
@@ -61,17 +50,7 @@ export default function Directory({
     [exporting, setExporting] = useState(false)
   const today = data.days[13].day
   const [detail, setDetail] = useState<{ id: number; name: string }>()
-  const [refresh, setRefresh] = useState(0)
-  useEffect(() => {
-    if (section !== 'attendance') return
-    const reload = () => setRefresh((n) => n + 1)
-    window.addEventListener('focus', reload)
-    const timer = setInterval(reload, 30000)
-    return () => {
-      window.removeEventListener('focus', reload)
-      clearInterval(timer)
-    }
-  }, [section])
+  const { version, refresh } = useRefresh(section === 'attendance' ? 30_000 : null)
   const fields = {
     employees: ['Employee', 'Department', 'Email', 'Phone', 'Start date', 'Status'],
     attendance: ['Employee', 'Department', 'Session', 'Check in', 'Check out', 'Status'],
@@ -83,9 +62,7 @@ export default function Directory({
     params.set('reviewed', String(reviewedLeave))
   }
   const url = prefix(company.id) + section + '?' + params.toString()
-  const list = section in fields
   useEffect(() => {
-    if (!list) return
     let active = true
     const timer = setTimeout(
       () =>
@@ -105,82 +82,7 @@ export default function Directory({
       clearTimeout(timer)
       active = false
     }
-  }, [url, list, page, data, refresh])
-  if (section === 'departments')
-    return (
-      <div className="tiles">
-        {data.departments.map((d, i) => (
-          <section key={d.id}>
-            <div className="split">
-              <span
-                className="symbol"
-                style={{ background: colors[i % 6] + '18', color: colors[i % 6] }}
-              >
-                <Users size={20} />
-              </span>
-              {data.actions.includes('department') && (
-                <button
-                  className="icon"
-                  aria-label={t('Edit')}
-                  onClick={() => open({ kind: 'department', dept: d })}
-                >
-                  <Pencil size={17} />
-                </button>
-              )}
-            </div>
-            <h2>{d.name}</h2>
-            {data.actions.includes('view:employees') ? (
-              <button className="link" onClick={() => go('employees', String(d.id))}>
-                {d.count} {t('Employees')} <ChevronRight size={15} />
-              </button>
-            ) : <small>{d.count} {t('Employees')}</small>}
-          </section>
-        ))}
-      </div>
-    )
-  if (section === 'reports') {
-    const columns = ['Date', 'Employees', 'Present', 'Late', 'On leave', 'Absent'].map((v) => t(v))
-    const values = data.days
-      .slice()
-      .reverse()
-      .map((d) => [d.day, d.total, d.present, d.late, d.leave, d.absent])
-    return (
-      <section>
-        <div className="split">
-          <h2>{t('Last 14 days', '១៤ ថ្ងៃចុងក្រោយ')}</h2>
-          <button className="secondary" onClick={() => csv([columns, ...values], 'attendance')}>
-            <Download size={16} /> CSV
-          </button>
-        </div>
-        <p>
-          {t(
-            'Present includes late arrivals. Unmarked attendance is excluded.',
-            'វត្តមានរួមទាំងអ្នកមកយឺត ហើយមិនរាប់អ្នកដែលមិនទាន់កត់ត្រាទេ។',
-          )}
-        </p>
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr>
-                {columns.map((c) => (
-                  <th key={c}>{c}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {values.map((row) => (
-                <tr key={row[0]}>
-                  {row.map((cell, i) => (
-                    <td key={i}>{cell}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    )
-  }
+  }, [url, page, data, version])
   const headers = fields[section].map((v) => t(v))
   const download = async () => {
     setExporting(true)
@@ -304,7 +206,7 @@ export default function Directory({
           <button
             className="secondary"
             aria-label={t('Refresh', 'ផ្ទុកឡើងវិញ')}
-            onClick={() => setRefresh((n) => n + 1)}
+            onClick={refresh}
           >
             <RefreshCw size={16} />
           </button>

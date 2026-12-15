@@ -9,18 +9,11 @@ import {
   Users,
 } from 'lucide-react'
 import { useContext, useState } from 'react'
-import {
-  colors,
-  date,
-  weekday,
-  Khmer,
-  useText,
-  type Day,
-  type Overview,
-  type Section,
-  type Row,
-} from './data'
-import { Badge, Empty, Person } from './Common'
+import { Badge, Empty, Person } from '@/components/ui'
+import { colors } from '@/config/chartColors'
+import { Khmer, useText } from '@/i18n/useText'
+import type { Day, Overview, Section, Row } from '@/types'
+import { date, weekday } from '@/utils/format'
 
 function Spark({ points, color }: { points: number[]; color: string }) {
   const min = Math.min(...points),

@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
 import { Check, X } from 'lucide-react'
-import { api, useText, type EmployeeProfile } from './data'
-import { Badge } from './Common'
+import { useEffect, useRef, useState } from 'react'
+import { api } from '@/api/client'
+import { Badge } from '@/components/ui'
+import { useText } from '@/i18n/useText'
+import type { EmployeeProfile } from '@/types'
 
 type Props = {
   notifications: EmployeeProfile['notifications']

@@ -1,8 +1,10 @@
-import { useState } from 'react'
 import {
   CalendarCheck, Clock3, Crown, Eye, LockKeyhole, RotateCcw, Save, ShieldCheck, Users, Wallet,
 } from 'lucide-react'
-import { api, prefix, useText, type Company, type Overview } from './data'
+import { useState } from 'react'
+import { api, prefix } from '@/api/client'
+import { useText } from '@/i18n/useText'
+import type { Company, Overview } from '@/types'
 
 const icons = { Owner: Crown, Admin: ShieldCheck, HR: Users, Manager: CalendarCheck, 'Attendance Officer': Clock3, Viewer: Eye }
 

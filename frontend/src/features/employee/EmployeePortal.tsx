@@ -1,4 +1,3 @@
-import { useContext, useEffect, useState } from 'react'
 import {
   Bell,
   CalendarDays,
@@ -9,33 +8,18 @@ import {
   MapPin,
   RefreshCw,
 } from 'lucide-react'
-import { api, date, Khmer, useText, type EmployeeProfile, type FormValues, type Session } from './data'
-import { AccountMenu, Badge, Brand, Language } from './Common'
-import AttendanceDetails from './AttendanceDetails'
+import { useContext, useEffect, useState } from 'react'
+import { api } from '@/api/client'
+import { Brand } from '@/components/Brand'
+import { AccountMenu, Language } from '@/components/HeaderControls'
+import { Badge } from '@/components/ui'
+import AttendanceDetails from '@/features/attendance/AttendanceDetails'
+import { getPunchLocation } from '@/features/attendance/location'
+import { Khmer, useText } from '@/i18n/useText'
+import type { EmployeeProfile, Session } from '@/types'
+import { date } from '@/utils/format'
 import EmployeeLeaves from './EmployeeLeaves'
 import LeaveNotifications from './LeaveNotifications'
-
-async function getPunchLocation(): Promise<FormValues> {
-  if (!window.isSecureContext) {
-    throw new Error('Time not recorded. Open the site over HTTPS or localhost to share your location.')
-  }
-  if (!navigator.geolocation) {
-    throw new Error('Time not recorded. Use a browser that supports location sharing.')
-  }
-  const { coords } = await new Promise<GeolocationPosition>((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy: true,
-      timeout: 10000,
-      maximumAge: 0,
-    })
-  }).catch((error: GeolocationPositionError) => {
-    if (error.code === 1) {
-      throw new Error('Time not recorded. Allow location access for this site and try again.')
-    }
-    throw new Error('Time not recorded. Turn on location services and try again.')
-  })
-  return { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy }
-}
 
 type Props = { session: Session; update: (s: Session) => void; toggle: () => void }
 export function EmployeePortal({ session, update, toggle }: Props) {

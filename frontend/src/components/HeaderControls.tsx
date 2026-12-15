@@ -1,6 +1,7 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, Globe2, LogOut } from 'lucide-react'
-import { Khmer, useText } from './data'
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Khmer, useText } from '@/i18n/useText'
+import { Person } from './ui'
 
 export function Language({ toggle }: { toggle: () => void }) {
   return (
@@ -73,56 +74,4 @@ export function AccountMenu({ name, sub, children, signOut, disabled }: AccountM
       )}
     </div>
   )
-}
-
-export function Brand() {
-  return (
-    <div className="brand">
-      <svg width="36" height="36" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-        <circle cx="20" cy="20" r="13" stroke="#2e60ed" strokeWidth="7" />
-        <path d="M30 6C48 4 19 38 5 33Q-1 31 9 19" stroke="#fff" strokeWidth="5" />
-        <path
-          d="M30 5C51 1 18 39 5 33Q-1 30 8 21"
-          stroke="#4886ff"
-          strokeWidth="4"
-          strokeLinecap="round"
-        />
-        <circle cx="34" cy="8" r="4.2" fill="#18c1b4" />
-      </svg>
-      Orbit<span>HR</span>
-    </div>
-  )
-}
-export function Avatar({ name }: { name: string }) {
-  const index = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % 6
-  return (
-    <span className={'avatar a' + index}>
-      {name
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((s) => s[0])
-        .join('')
-        .toUpperCase()}
-    </span>
-  )
-}
-export function Person({ name, sub }: { name: string; sub?: string }) {
-  return (
-    <div className="person">
-      <Avatar name={name} />
-      <div>
-        <strong>{name}</strong>
-        {sub && <small>{sub}</small>}
-      </div>
-    </div>
-  )
-}
-export function Badge({ status }: { status: string }) {
-  const t = useText()
-  return <span className={'badge ' + status.replace(' ', '')}>{t(status)}</span>
-}
-export function Empty() {
-  const t = useText()
-  return <p className="empty">{t('No results')}</p>
 }
