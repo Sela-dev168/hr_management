@@ -125,13 +125,6 @@ button.listrow:hover {
   color: #654bc5;
   background: #f0eaff;
 }
-.tiles {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.tiles h2 {
-  margin: 18px 0 9px;
-  overflow-wrap: anywhere;
-}
 .filters,
 .pager,
 footer {

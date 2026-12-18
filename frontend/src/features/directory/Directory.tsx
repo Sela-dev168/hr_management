@@ -171,13 +171,14 @@ export default function Directory({
         {section !== 'leaves' && (
           <select
             aria-label={t('Department')}
-            value={dept}
+            disabled={data.department_id != null}
+            value={data.department_id ?? dept}
             onChange={(e) => {
               setDept(e.target.value)
               setPage(1)
             }}
           >
-            <option value="">{t('All departments')}</option>
+            {data.department_id == null && <option value="">{t('All departments')}</option>}
             {data.departments.map((d) => (
               <option value={d.id} key={d.id}>
                 {d.name}
@@ -296,10 +297,19 @@ export default function Directory({
                           <Badge status={r.status} />
                         </td>
                         <td>
-                          {data.actions.includes('decision') && r.status === 'Pending' && (
-                            <button className="link" onClick={() => open({ kind: 'decision', row: r, search: q })}>
-                              {t('Review')}
-                            </button>
+                          {r.status === 'Pending' && (
+                            <div className="row">
+                              {data.actions.includes('editLeave') && (
+                                <button className="link" onClick={() => open({ kind: 'editLeave', row: r })}>
+                                  {t('Edit')}
+                                </button>
+                              )}
+                              {data.actions.includes('decision') && (
+                                <button className="link" onClick={() => open({ kind: 'decision', row: r, search: q })}>
+                                  {t('Review')}
+                                </button>
+                              )}
+                            </div>
                           )}
                         </td>
                       </>

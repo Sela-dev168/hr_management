@@ -30,35 +30,42 @@
   font-size: 13px;
   color: #5d6d85;
 }
-.settings [data-role='SuperAdmin'] {
+:is(.settings, .department-roles) [data-role='SuperAdmin'] {
   color: #2955cd;
   background: #eaf0ff;
 }
-.settings [data-role='Admin'] {
+:is(.settings, .department-roles) [data-role='Admin'] {
   color: #a53760;
   background: #ffe9f1;
 }
-.settings [data-role='HR'] {
+:is(.settings, .department-roles) [data-role='HR'] {
   color: #087968;
   background: #def8f1;
 }
-.settings [data-role='Manager'] {
+:is(.settings, .department-roles) [data-role='Manager'] {
   color: #9a5309;
   background: #fff2db;
 }
-.settings [data-role='Attendance Officer'] {
+:is(.settings, .department-roles) [data-role='Attendance Officer'] {
   color: #086882;
   background: #def5fc;
 }
-.settings [data-role='Viewer'] {
+:is(.settings, .department-roles) [data-role='Viewer'] {
   color: #7042b0;
   background: #f2ebff;
 }
 .user-filters {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(165px, 22%);
+  display: flex;
+  align-items: center;
   gap: 12px;
   margin-bottom: 16px;
+}
+.user-filters .search {
+  flex: 1;
+  margin-right: auto;
+}
+.user-filters select {
+  width: max(165px, 22%);
 }
 .permissions {
   grid-template-columns: clamp(240px, 23%, 310px) minmax(0, 1fr);
@@ -74,6 +81,7 @@
   gap: 5px;
 }
 .role-list button {
+  overflow-wrap: anywhere;
   padding: 10px;
   border-radius: 10px;
   justify-content: flex-start;
@@ -111,6 +119,28 @@
   gap: 16px;
   margin: 20px 0 15px;
 }
+dialog.create-role {
+  width: min(940px, 94vw);
+  max-height: 92dvh;
+}
+.create-role .permission-grid {
+  margin: 14px 0 0;
+}
+.create-role small {
+  margin-top: 6px;
+}
+.create-role footer {
+  position: sticky;
+  bottom: -26px;
+  margin: 0 -26px -26px;
+  padding: 15px 26px;
+  background: white;
+}
+.settings .badge[data-role] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
 .permission-grid fieldset {
   min-width: 0;
   margin: 0;
@@ -133,7 +163,7 @@
   padding: 7px 0;
   font-weight: 450;
 }
-.permission-grid input {
+.permission-grid input[type='checkbox'] {
   width: 16px;
   height: 16px;
   margin: 2px 0;
@@ -148,6 +178,31 @@
   margin-top: 16px;
   border-top: 1px solid var(--line);
 }
+.access-switch {
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  border-radius: 12px;
+  background: #e9eef7;
+  gap: 4px;
+}
+.access-switch button {
+  padding: 9px 14px;
+  border-radius: 9px;
+  color: #53617a;
+  font-size: 13px;
+}
+.access-switch button[aria-pressed='true'] {
+  background: white;
+  box-shadow: 0 2px 5px #142c5212;
+  color: var(--blue);
+}
+.system-roles td {
+  overflow-wrap: anywhere;
+}
+.system-roles td:last-child {
+  color: var(--muted);
+}
 .access {
   container-type: inline-size;
 }
@@ -155,21 +210,23 @@
   flex-wrap: wrap;
   margin-bottom: 18px;
 }
-.account-actions {
-  flex-wrap: wrap;
-}
 .access table {
   table-layout: fixed;
   white-space: normal;
 }
-.access th:first-child {
-  width: 26%;
+.access th:first-child,
+.access th:nth-last-child(2) {
+  width: 27%;
 }
-.access .account-email {
+.system-roles th:first-child {
+  width: 21%;
+}
+.access .account-email,
+.access .account-department {
   overflow-wrap: anywhere;
 }
-.access th:nth-child(3) {
-  width: max(22%, 158px);
+.system-roles th:nth-last-child(2) {
+  width: max(18%, 158px);
 }
 .access th:last-child {
   width: 122px;
@@ -204,6 +261,11 @@ footer .confirm-removal {
   }
 }
 @media (max-width: 600px) {
+  .create-role footer {
+    bottom: -19px;
+    margin: 0 -19px -19px;
+    padding: 12px 19px;
+  }
   .my-role {
     order: 1;
     width: 100%;
@@ -224,15 +286,16 @@ footer .confirm-removal {
     padding: 3px 6px;
   }
 }
-@container (max-width: 660px) {
-  .account-actions {
-    width: 100%;
-  }
-  .account-actions button {
-    flex: 1 0 auto;
-  }
+@container (max-width: 780px) {
   .user-filters {
-    grid-template-columns: minmax(0, 1fr);
+    flex-wrap: wrap;
+  }
+  .user-filters .search {
+    flex-basis: 100%;
+  }
+  .user-filters select {
+    flex: 1;
+    min-width: 0;
   }
   .access :is(table, tbody) {
     display: block;
@@ -260,8 +323,13 @@ footer .confirm-removal {
     padding: 0;
   }
   .access td:first-child,
-  .access .account-email {
+  .access .account-email,
+  .access .account-department {
     grid-column: 1 / -1;
+  }
+  .access .account-department {
+    grid-row: 3;
+    margin-left: 46px;
   }
   .access .account-email {
     color: var(--muted);

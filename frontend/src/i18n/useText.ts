@@ -6,3 +6,7 @@ export function useText() {
   const kh = useContext(Khmer)
   return (en: string, km?: string) => (kh ? km || words[en] || en : en)
 }
+
+export function roleName(role: string) {
+  return role === 'Admin' ? 'Administrator' : role
+}

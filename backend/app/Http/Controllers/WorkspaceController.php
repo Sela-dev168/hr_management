@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\ProfilePhoto;
+use App\Http\RolePermissions;
 use App\Http\SubmitLeaveRequest;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
@@ -17,7 +19,18 @@ class WorkspaceController extends Controller
 {
     private function rows(string $table, int $company): Builder
     {
-        return DB::table($table)->where("$table.company_id", $company);
+        $query = DB::table($table)->where("$table.company_id", $company);
+        $department = request()->attributes->get('department_id');
+        if ($department === null) {
+            return $query;
+        }
+
+        return match ($table) {
+            'departments' => $query->where('departments.id', $department),
+            'employees', 'employee_positions' => $query->where("$table.department_id", $department),
+            'attendance', 'leaves', 'payroll' => $query->whereIn("$table.employee_id",
+                $this->rows('employees', $company)->select('id')),
+        };
     }
 
     private function employees(int $company): Builder
@@ -42,6 +55,12 @@ class WorkspaceController extends Controller
             ->select('departments.*')->selectSub($this->employees($company)
             ->whereColumn('department_id', 'departments.id')->selectRaw('count(*)'), 'count')
             ->orderByDesc('count')->orderBy('id')->get();
+        $positions = $this->rows('employee_positions', $company)
+            ->select('id', 'department_id', 'name')
+            ->selectSub($this->employees($company)
+                ->whereColumn('employees.department_id', 'employee_positions.department_id')
+                ->whereColumn('employees.position', 'employee_positions.name')->selectRaw('count(*)'), 'count')
+            ->orderBy('name')->get();
         $dates = array_map(fn (int $i): string => today()->subDays($i)->toDateString(), range(13, 0));
         $headcounts = $this->rows('employees', $company)->where(fn (Builder $q) => $q->whereNull('archived')->orWhere('archived', '>', $dates[0]));
         $leaveCounts = $this->rows('leaves', $company)->where('status', 'Approved')->where('end', '>=', $dates[0])->where('start', '<=', $dates[13]);
@@ -75,19 +94,42 @@ class WorkspaceController extends Controller
         $recent = $showEmployees ? $this->employees($company)->join('departments', 'department_id', '=', 'departments.id')
             ->orderByDesc('joined')->orderByDesc('employees.id')->limit(5)
             ->get(['employees.id', 'employees.name', 'position', 'joined', 'departments.name as department']) : [];
-        $assignable = config('hr.assignable_roles')[$role] ?? [];
-        $members = in_array('view:users', $actions, true) ? $this->rows('memberships', $company)
-            ->join('users', 'user_id', '=', 'users.id')
-            ->orderByRaw("case when role = 'SuperAdmin' then 0 else 1 end")->orderBy('name')->orderBy('user_id')
-            ->get(['user_id', 'name', 'email', 'role']) : [];
+        $assignable = $request->attributes->get('assignable_roles');
+        $editable = $request->attributes->get('editable_roles');
+        $allDepartmentRoles = [];
+        if (in_array('createUser', $actions, true)) {
+            foreach (config('hr.all_department_user_roles') as $name => $label) {
+                $allDepartmentRoles[] = [
+                    'role' => $name,
+                    'label' => $label,
+                    'assignable' => in_array($name, $assignable, true),
+                ];
+            }
+        }
+        $members = in_array('view:users', $actions, true) ? RolePermissions::directoryMembers($company, $request->attributes->get('department_id'))
+            ->orderByRaw("case role when 'SuperAdmin' then 0 when 'Admin' then 1 else 2 end")->orderBy('name')->orderBy('user_id')
+            ->get(['user_id', 'name', 'email', 'role', 'department_id', 'profile_photo', ...($assignable ? ['profile_access'] : [])]) : [];
 
-        return ['days' => $days, 'departments' => $departments, 'pending' => (int) $requestCounts?->pending,
+        return ['days' => $days, 'departments' => $departments, 'employee_positions' => $positions,
+            'pending' => (int) $requestCounts?->pending,
             'request_total' => (int) $requestCounts?->total, 'requests' => $requests, 'recent' => $recent, 'members' => $members,
             'actions' => $actions, 'role' => $role, 'assignable_roles' => $assignable,
-            'role_permissions' => $assignable ? $request->attributes->get('role_permissions') : [$role => $actions],
-            'permission_defaults' => $assignable ? config('hr.role_actions') : [],
-            'editable_roles' => $assignable ? config('hr.editable_roles') : [],
+            'all_department_user_roles' => $allDepartmentRoles,
+            'department_id' => $request->attributes->get('department_id'),
+            'role_permissions' => $request->attributes->get('role_permissions'),
+            'role_departments' => (object) $request->attributes->get('role_departments'),
+            'permission_defaults' => $assignable ? array_intersect_key(config('hr.role_actions'), $request->attributes->get('role_permissions')) + array_fill_keys($editable, []) : [],
+            'editable_roles' => $assignable ? $editable : [],
             'permission_dependencies' => config('hr.permission_dependencies')];
+    }
+
+    public function departmentEmployees(Request $request, int $company, int $department): array
+    {
+        abort_unless(in_array('view:employees', $request->attributes->get('actions'), true), 403);
+        $this->rows('departments', $company)->where('id', $department)->firstOrFail(['id']);
+
+        return $this->employees($company)->where('department_id', $department)
+            ->orderBy('name')->orderBy('id')->get(['id', 'name', 'position'])->all();
     }
 
     public function listing(Request $request, int $company, string $section): array
@@ -164,20 +206,46 @@ class WorkspaceController extends Controller
     {
         abort_unless(in_array('locations', $request->attributes->get('actions'), true), 403);
 
-        return EmployeePortalController::sessionDetails($attendance, $company);
+        return EmployeePortalController::sessionDetails($attendance, $this->rows('attendance', $company));
     }
 
     public function department(Request $request, int $company): array
     {
         $request->validate(['id' => 'nullable|integer']);
         $data = $request->validate(['name' => ['required', 'string', 'max:80', Rule::unique('departments')->where('company_id', $company)->ignore($request->integer('id'))]]);
-        if ($request->id) {
+        if ($request->filled('id')) {
             $row = $this->rows('departments', $company)->where('id', $request->id);
             $row->firstOrFail();
             $row->update($data);
         } else {
             DB::table('departments')->insert(['company_id' => $company] + $data);
         }
+
+        return [];
+    }
+
+    public function deleteDepartment(Request $request, int $company): array
+    {
+        $this->assignableRoles($request, $company);
+        abort_if($request->attributes->get('department_id') !== null, 403);
+        $request->validate(['id' => 'required|integer|min:1']);
+        $id = $request->integer('id');
+
+        DB::transaction(function () use ($company, $id): void {
+            $department = DB::table('departments')->where(['company_id' => $company, 'id' => $id]);
+            $department->lockForUpdate()->firstOrFail();
+            $scope = ['company_id' => $company, 'department_id' => $id];
+            $this->reject(DB::table('employees')->where($scope)->exists(),
+                'This department still has employees, including archived records.');
+            $this->reject(DB::table('memberships')->where($scope)->exists(),
+                'Reassign users before deleting this department.');
+            $this->reject(DB::table('role_permissions')->where($scope)->whereNull('deleted_at')->exists(),
+                'Move or delete system roles in User Management first.');
+            $this->reject(DB::table('employee_positions')->where($scope)->exists(),
+                'Remove employee roles from this department first.');
+            DB::table('role_permissions')->where($scope)->whereNotNull('deleted_at')->update(['department_id' => null]);
+            $department->delete();
+        });
 
         return [];
     }
@@ -197,6 +265,22 @@ class WorkspaceController extends Controller
         $password = $request->input('password');
         $this->reject($password !== null && strlen($password) > 72, 'Password must be at most 72 bytes.');
         $request->merge(['email' => strtolower($request->email)]);
+        $department = $request->attributes->get('department_id');
+        abort_if($department !== null && $request->integer('department_id') !== $department, 403);
+        $positionField = $request->has('position_role') ? 'position_role' : 'position';
+        $selected = $request->validate([$positionField => 'required|string|max:100'])[$positionField];
+        $legacyTitle = $positionField === 'position' && $request->filled('id')
+            && $this->employees($company)->where(['id' => $request->integer('id'),
+                'department_id' => $request->integer('department_id'), 'position' => $selected])->exists();
+        if (! $legacyTitle && ($positionField === 'position_role' || $this->rows('employee_positions', $company)->exists())) {
+            $position = $this->rows('employee_positions', $company)
+                ->where(['department_id' => $request->integer('department_id'), 'name' => $selected])
+                ->sharedLock()->first();
+            if (! $position) {
+                throw ValidationException::withMessages([$positionField => 'Select an available role in this department.']);
+            }
+            $request->merge(['position' => $position->name]);
+        }
         $data = $request->validate(['name' => 'required|string|max:100', 'position' => 'required|string|max:100',
             'joined' => 'required|date_format:Y-m-d|before_or_equal:today', 'phone' => 'nullable|string|max:40',
             'department_id' => ['required', 'integer', Rule::exists('departments', 'id')->where('company_id', $company)],
@@ -297,6 +381,9 @@ class WorkspaceController extends Controller
                 }
             } elseif ($action === 'leaves') {
                 SubmitLeaveRequest::store($request, $employee);
+            } elseif ($action === 'editLeave') {
+                $request->validate(['id' => 'required|integer|min:1']);
+                SubmitLeaveRequest::store($request, $employee, $request->integer('id'));
             } elseif ($action === 'decision') {
                 $request->validate(['id' => 'required|integer', 'status' => 'required|in:Approved,Rejected']);
                 $row = $leaves->where('id', $request->id)->where('status', 'Pending');
@@ -322,12 +409,93 @@ class WorkspaceController extends Controller
         });
     }
 
-    public function rolePermissions(Request $request, int $company): array
+    public function createRole(Request $request, int $company): array
     {
-        abort_if(DB::table('companies')->where('id', $company)->value('demo'), 403);
+        $this->assignableRoles($request, $company);
+
+        return $this->saveRole($request, $company);
+    }
+
+    public function updateRole(Request $request, int $company): array
+    {
+        $this->assignableRoles($request, $company);
+        $data = $request->validate([
+            'original_role' => ['required', 'string', Rule::in($request->attributes->get('editable_roles'))],
+        ]);
+
+        return $this->saveRole($request, $company, $data['original_role']);
+    }
+
+    private function saveRole(Request $request, int $company, ?string $original = null): array
+    {
+        $data = $request->validate([
+            'role' => ['required', 'string', 'max:60', 'regex:/^\p{L}[\p{L}\p{M}\p{N}\p{Zs}\x{200B}\x{200C}\x{200D}&()_.\/-]*$/u'],
+            'department_id' => ['present', 'nullable', 'integer', Rule::exists('departments', 'id')->where('company_id', $company)],
+        ], ['role.regex' => 'Start the role name with a letter and use a valid name.']);
+        $role = Str::squish($data['role']);
+        $department = isset($data['department_id']) ? (int) $data['department_id'] : null;
+        $permissions = $this->validatedPermissions($request);
+        DB::transaction(function () use ($request, $company, $role, $department, $permissions, $original): void {
+            $roles = $this->lockRoles($company, $original);
+            $existing = [...array_keys($roles['permissions']), 'Remove', 'Owner', 'Administrator'];
+            foreach ($existing as $name) {
+                if ($name !== $original && Str::lower($name) === Str::lower($role)) {
+                    throw ValidationException::withMessages(['role' => 'This role name is already in use or reserved.']);
+                }
+            }
+            $values = [
+                'company_id' => $company, 'role' => $role, 'department_id' => $department,
+                'permissions' => json_encode($permissions, JSON_THROW_ON_ERROR),
+                'updated_by' => $request->user()->id, 'updated_at' => now(), 'deleted_at' => null,
+            ];
+            if ($original !== null) {
+                $key = ['company_id' => $company, 'role' => $original];
+                $members = DB::table('memberships')->where($key);
+                $this->reject(($roles['departments'][$original] ?? null) !== $department && $members->exists(),
+                    'Reassign users before moving this role to another department.');
+                if ($original !== $role) {
+                    DB::table('role_permissions')->where($key)->delete();
+                    $members->update(['role' => $role]);
+                }
+            }
+            DB::table('role_permissions')->upsert([$values], ['company_id', 'role'],
+                ['department_id', 'permissions', 'updated_by', 'updated_at', 'deleted_at']);
+        });
+
+        return ['role' => $role, 'permissions' => $permissions, 'department_id' => $department];
+    }
+
+    public function deleteRole(Request $request, int $company): array
+    {
+        $this->assignableRoles($request, $company);
+        $data = $request->validate([
+            'role' => ['required', 'string', Rule::in($request->attributes->get('editable_roles'))],
+        ]);
+        $key = ['company_id' => $company, 'role' => $data['role']];
+        DB::transaction(function () use ($key): void {
+            $this->lockRoles($key['company_id'], $key['role']);
+            $this->reject(DB::table('memberships')->where($key)->exists(), 'Reassign users before deleting this role.');
+            DB::table('role_permissions')->where($key)->delete();
+        });
+
+        return [];
+    }
+
+    // Configured roles may have no row yet. Lock their company before checking current access.
+    private function lockRoles(int $company, ?string $role, bool $write = true): array
+    {
+        DB::table('companies')->where('id', $company)->lock($write)->firstOrFail();
+        $roles = RolePermissions::forCompany($company);
+        abort_if($role !== null && ! isset($roles['permissions'][$role]), 404);
+
+        return $roles;
+    }
+
+    /** @return list<string> */
+    private function validatedPermissions(Request $request): array
+    {
         $rules = config('hr.permission_dependencies');
         $data = $request->validate([
-            'role' => ['required', 'string', Rule::in(config('hr.editable_roles'))],
             'permissions' => ['present', 'array', 'list', 'max:'.count($rules)],
             'permissions.*' => ['string', 'distinct', Rule::in(array_keys($rules))],
         ]);
@@ -335,11 +503,26 @@ class WorkspaceController extends Controller
         foreach ($permissions as $permission) {
             $this->reject(array_diff($rules[$permission], $permissions) !== [], 'Required permissions are missing.');
         }
-        DB::table('role_permissions')->upsert([[
-            'company_id' => $company, 'role' => $data['role'],
+
+        return $permissions;
+    }
+
+    public function rolePermissions(Request $request, int $company): array
+    {
+        $this->assignableRoles($request, $company);
+        $data = $request->validate([
+            'role' => ['required', 'string', Rule::in($request->attributes->get('editable_roles'))],
+        ]);
+        $permissions = $this->validatedPermissions($request);
+        $key = ['company_id' => $company, 'role' => $data['role']];
+        $values = [
             'permissions' => json_encode($permissions, JSON_THROW_ON_ERROR),
             'updated_by' => $request->user()->id, 'updated_at' => now(),
-        ]], ['company_id', 'role'], ['permissions', 'updated_by', 'updated_at']);
+        ];
+        DB::transaction(function () use ($key, $values): void {
+            $this->lockRoles($key['company_id'], $key['role']);
+            DB::table('role_permissions')->upsert([$key + $values], ['company_id', 'role'], array_keys($values));
+        });
 
         return ['role' => $data['role'], 'permissions' => $permissions];
     }
@@ -347,10 +530,34 @@ class WorkspaceController extends Controller
     /** @return list<string> */
     private function assignableRoles(Request $request, int $company): array
     {
-        $assignable = config('hr.assignable_roles')[$request->attributes->get('role')] ?? [];
-        abort_if(! $assignable || DB::table('companies')->where('id', $company)->value('demo'), 403);
+        $assignable = $request->attributes->get('assignable_roles');
+        abort_if(! isset(config('hr.assignable_roles')[$request->attributes->get('role')])
+            || DB::table('companies')->where('id', $company)->value('demo'), 403);
 
         return $assignable;
+    }
+
+    private function departmentRules(int $company): array
+    {
+        return ['nullable', 'integer', 'prohibited_if:role,Admin', Rule::exists('departments', 'id')->where('company_id', $company)];
+    }
+
+    private function applyRoleDepartment(int $company, array $data): array
+    {
+        if ($data['role'] === 'Remove') {
+            return $data;
+        }
+        // Keep the role stable until the membership is written.
+        $roles = $this->lockRoles($company, $data['role'], false);
+        $department = $roles['departments'][$data['role']] ?? null;
+        if ($department !== null) {
+            if (array_key_exists('department_id', $data) && (int) $data['department_id'] !== $department) {
+                throw ValidationException::withMessages(['department_id' => 'This role belongs to a different department.']);
+            }
+            $data['department_id'] = $department;
+        }
+
+        return $data;
     }
 
     public function createUser(Request $request, int $company): array
@@ -365,18 +572,26 @@ class WorkspaceController extends Controller
             'email' => 'required|string|email|max:200|unique:users,email',
             'password' => 'required|string|min:8|max:72|confirmed',
             'role' => ['required', 'string', Rule::in($assignable)],
-        ], ['email.unique' => $duplicate]);
+            'department_id' => $this->departmentRules($company),
+            'profile_access' => 'nullable|in:allow,deny|prohibited_if:role,Admin',
+            'photo' => ProfilePhoto::RULES,
+        ], ['email.unique' => $duplicate, 'photo.*' => ProfilePhoto::ERROR]);
         $this->reject(strlen($data['password']) > 72, 'Password must be at most 72 bytes.');
 
         try {
-            DB::transaction(function () use ($data, $company): void {
-                $user = User::create([
+            ProfilePhoto::transaction($data['photo'] ?? null, function (?string $photo) use ($data, $company): void {
+                $data = $this->applyRoleDepartment($company, $data);
+                $user = new User([
                     'name' => $data['name'],
                     'email' => $data['email'],
                     'password' => Hash::make($data['password']),
                 ]);
+                $user->profile_photo = $photo;
+                $user->save();
                 DB::table('memberships')->insert([
                     'company_id' => $company, 'user_id' => $user->id, 'role' => $data['role'],
+                    'department_id' => $data['department_id'] ?? null,
+                    'profile_access' => $data['profile_access'] ?? null,
                 ]);
             });
         } catch (UniqueConstraintViolationException) {
@@ -440,21 +655,34 @@ class WorkspaceController extends Controller
             'email' => 'required|email',
             'role' => ['required', 'string', Rule::in([...$assignable, 'Remove'])],
             'previous_role' => 'sometimes|nullable|string',
+            'department_id' => $this->departmentRules($company),
+            'previous_department_id' => 'sometimes|nullable|integer',
+            'profile_access' => 'nullable|in:allow,deny|prohibited_if:role,Admin',
         ]);
         DB::transaction(function () use ($company, $data, $assignable): void {
+            $data = $this->applyRoleDepartment($company, $data);
             $id = DB::table('users')->where('email', strtolower($data['email']))->lockForUpdate()->value('id');
             $this->reject(! $id || DB::table('memberships')->join('companies', 'company_id', '=', 'companies.id')
                 ->where('demo', true)->where('user_id', $id)->exists(), 'Choose another registered account.');
             $key = ['company_id' => $company, 'user_id' => $id];
-            $current = DB::table('memberships')->where($key)->value('role');
+            $membership = DB::table('memberships')->where($key)->first(['role', 'department_id']);
+            $current = $membership?->role;
             $this->reject($current === 'SuperAdmin', 'SuperAdmin access cannot be changed.');
             $this->reject($current !== null && ! in_array($current, $assignable, true), 'Only the SuperAdmin can manage admins.');
-            $this->reject(array_key_exists('previous_role', $data) && $data['previous_role'] !== $current,
+            $this->reject((array_key_exists('previous_role', $data) && $data['previous_role'] !== $current)
+                || (array_key_exists('previous_department_id', $data) && (string) $data['previous_department_id'] !== (string) $membership?->department_id),
                 'Access changed. Reopen the account list and try again.');
             if ($data['role'] === 'Remove') {
                 DB::table('memberships')->where($key)->delete();
             } else {
-                DB::table('memberships')->updateOrInsert($key, ['role' => $data['role']]);
+                $changes = ['role' => $data['role']];
+                if (array_key_exists('department_id', $data) || $data['role'] === 'Admin') {
+                    $changes['department_id'] = $data['department_id'] ?? null;
+                }
+                if (array_key_exists('profile_access', $data) || $current !== $data['role']) {
+                    $changes['profile_access'] = $data['profile_access'] ?? null;
+                }
+                DB::table('memberships')->updateOrInsert($key, $changes);
             }
         });
 

@@ -3,7 +3,7 @@ import { api, prefix } from '@/api/client'
 import { useText } from '@/i18n/useText'
 import type { Overview } from '@/types'
 
-export type Account = { name: string; email: string; role?: string }
+export type Account = { name: string; email: string; role?: string; department_id?: number | null }
 
 export default function AccountPicker({ company, data, selected, busy, choose }: {
   company: number

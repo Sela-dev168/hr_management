@@ -1,6 +1,6 @@
 @media (min-width: 1550px) {
   :root {
-    --side: 265px;
+    --side: 288px;
     --gap: 24px;
   }
   main {
@@ -25,7 +25,7 @@
 }
 @media (max-width: 1240px) {
   :root {
-    --side: 214px;
+    --side: 252px;
     --gap: 15px;
   }
   aside {
@@ -73,7 +73,7 @@
     display: inline-flex;
   }
   aside {
-    width: 240px;
+    width: min(272px, 90vw);
     transform: translateX(-105%);
     transition: transform 0.2s;
   }
@@ -94,8 +94,7 @@
   .panels {
     grid-template-columns: minmax(0, 1fr);
   }
-  .stats,
-  .tiles {
+  .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .deptlist {
@@ -133,6 +132,16 @@
   }
 }
 @media (max-width: 600px) {
+  .shell header {
+    position: relative;
+  }
+  .popup.notifications {
+    position: static;
+  }
+  .notifications .notification-panel {
+    top: calc(100% + 6px);
+    right: 12px;
+  }
   :root {
     --gap: 12px;
   }
@@ -254,7 +263,6 @@
     min-width: 0;
     flex: 1;
   }
-  .tiles,
   .formgrid {
     grid-template-columns: minmax(0, 1fr);
   }

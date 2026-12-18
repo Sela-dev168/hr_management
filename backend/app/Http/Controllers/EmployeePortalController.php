@@ -120,13 +120,13 @@ class EmployeePortalController extends Controller
         $employee = $this->current($request)->first(['employees.id', 'employees.company_id']);
         abort_unless($employee && ! $request->user(), 401);
 
-        return self::sessionDetails($attendance, $employee->company_id, $employee->id);
+        return self::sessionDetails($attendance, DB::table('attendance')
+            ->where('company_id', $employee->company_id)->where('employee_id', $employee->id));
     }
 
-    public static function sessionDetails(int $attendance, int $company, ?int $employee = null): array
+    public static function sessionDetails(int $attendance, Builder $sessions): array
     {
-        $row = DB::table('attendance')->where('company_id', $company)->where('id', $attendance)
-            ->when($employee, fn (Builder $query) => $query->where('employee_id', $employee))
+        $row = $sessions->where('id', $attendance)
             ->firstOrFail(['day', 'session_no', 'check_in', 'check_out', 'check_in_location', 'check_out_location']);
         foreach (['check_in_location', 'check_out_location'] as $field) {
             $row->$field = json_decode($row->$field ?? 'null', true, flags: JSON_THROW_ON_ERROR);

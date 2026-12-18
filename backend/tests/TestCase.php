@@ -8,6 +8,25 @@ use Illuminate\Support\Facades\DB;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected const READ_ACCESS = ['view:employees', 'view:attendance', 'view:leaves'];
+
+    protected const STAFF_ROLES = [
+        'Attendance Officer' => [...self::READ_ACCESS, 'attendance'],
+        'Editor' => [...self::READ_ACCESS, 'employee', 'department', 'attendance', 'leaves', 'editLeave'],
+        'HR' => [...self::READ_ACCESS, 'department', 'employee', 'archive', 'attendance', 'locations', 'leaves', 'decision'],
+        'Manager' => [...self::READ_ACCESS, 'decision', 'view:users'],
+        'Viewer' => self::READ_ACCESS,
+    ];
+
+    protected function createStaffRoles(int $company, string ...$roles): void
+    {
+        foreach ($roles as $role) {
+            $this->postJson("/api/companies/$company/roles", [
+                'role' => $role, 'department_id' => null, 'permissions' => self::STAFF_ROLES[$role],
+            ])->assertOk();
+        }
+    }
+
     protected function legacyCompany(int $superAdmin): int
     {
         $id = DB::table('companies')->insertGetId(['name' => 'Legacy']);

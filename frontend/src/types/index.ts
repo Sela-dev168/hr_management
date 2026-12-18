@@ -41,13 +41,14 @@ export type EmployeeProfile = {
 
 export type Session = {
   employee?: EmployeeProfile
-  user?: { id: number; name: string; email: string }
+  user?: { id: number; name: string; email: string; profile_photo?: string | null }
   companies: Company[]
   token: string
   demo: boolean
 }
 
 export type Dept = { id: number; name: string; count: number }
+export type EmployeePosition = { id: number; department_id: number; name: string; count: number }
 
 export type Row = {
   login_status?: 'Active' | 'None'
@@ -92,37 +93,58 @@ export type Day = {
 
 export type Overview = {
   role: string
+  department_id: number | null
   actions: string[]
   assignable_roles: string[]
+  all_department_user_roles: { role: string; label: string; assignable: boolean }[]
   editable_roles: string[]
   role_permissions: Record<string, string[]>
+  role_departments: Record<string, number>
   permission_defaults: Record<string, string[]>
   permission_dependencies: Record<string, string[]>
   departments: Dept[]
+  employee_positions: EmployeePosition[]
   days: Day[]
   pending: number
   request_total: number
   requests: Row[]
   recent: Row[]
-  members: { name: string; email: string; role: string; user_id: number }[]
+  members: {
+    name: string
+    email: string
+    role: string
+    user_id: number
+    department_id: number | null
+    profile_photo?: string | null
+    profile_access?: 'allow' | 'deny' | null
+  }[]
 }
 
 export type DialogState = {
   kind:
     | 'department'
+    | 'delete-department'
+    | 'position'
+    | 'delete-position'
+    | 'role'
+    | 'delete-role'
     | 'employee'
     | 'attendance'
     | 'leaves'
+    | 'editLeave'
     | 'payroll'
     | 'decision'
     | 'archive'
     | 'member'
     | 'user'
     | 'user-password'
+    | 'profile'
     | 'settings'
   row?: Row
+  role?: string
   search?: string
   dept?: Dept
+  position?: EmployeePosition
   member?: Overview['members'][number]
 }
 

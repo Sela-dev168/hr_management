@@ -25,7 +25,7 @@ class AccountController extends Controller
             }
         }
 
-        return ['token' => csrf_token(), 'user' => $user?->only('id', 'name', 'email'), 'companies' => $companies,
+        return ['token' => csrf_token(), 'user' => $user?->only('id', 'name', 'email', 'profile_photo'), 'companies' => $companies,
             'employee' => $this->portal->profile($request),
             'demo' => app()->isLocal() && DB::table('companies')->where('id', $company)->where('demo', true)->exists()];
     }

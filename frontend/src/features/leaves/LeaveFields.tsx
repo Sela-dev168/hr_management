@@ -1,16 +1,19 @@
 import { useState } from 'react'
 import { useText } from '@/i18n/useText'
+import type { Row } from '@/types'
 
-export default function LeaveFields({ today, joined }: { today: string; joined?: string }) {
+type Props = { today: string; joined?: string; request?: Pick<Row, 'start' | 'end' | 'type' | 'reason'> }
+
+export default function LeaveFields({ today, joined, request }: Props) {
   const t = useText()
   const initial = joined && joined > today ? joined : today
-  const [start, setStart] = useState(initial)
-  const [end, setEnd] = useState(initial)
+  const [start, setStart] = useState(request?.start ?? initial)
+  const [end, setEnd] = useState(request?.end ?? initial)
   return (
     <>
       <label className="wide">
         {t('Leave type', 'ប្រភេទច្បាប់')}
-        <select name="type" required>
+        <select name="type" required defaultValue={request?.type}>
           {['Annual', 'Sick', 'Personal', 'Unpaid', 'Parental'].map((type) => (
             <option value={type} key={type}>
               {t(type)}
@@ -46,7 +49,7 @@ export default function LeaveFields({ today, joined }: { today: string; joined?:
       </label>
       <label className="wide">
         {t('Reason (optional)', 'មូលហេតុ (មិនបាច់បំពេញក៏បាន)')}
-        <input name="reason" maxLength={250} />
+        <input name="reason" maxLength={250} defaultValue={request?.reason ?? ''} />
       </label>
     </>
   )

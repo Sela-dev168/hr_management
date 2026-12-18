@@ -47,6 +47,132 @@ label select,
   width: 100%;
   font-weight: 400;
 }
+.select-field {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.select-control {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.select-control > svg {
+  position: absolute;
+  pointer-events: none;
+  color: #687b99;
+}
+.select-control > svg:first-child {
+  left: 12px;
+  z-index: 1;
+}
+.select-control > svg:last-child {
+  right: 11px;
+}
+.select-control select {
+  appearance: none;
+  min-width: 0;
+  padding: 0 34px 0 38px;
+  text-overflow: ellipsis;
+  transition: border-color .15s, box-shadow .15s;
+}
+.select-control select:required:invalid {
+  color: #687b99;
+}
+.select-control select:enabled:hover {
+  border-color: #aabfea;
+}
+.select-control select:enabled:focus {
+  outline: 2px solid transparent;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px #2e61ed1c;
+}
+.select-control:has(select:valid:enabled) > svg:first-child,
+.select-control:focus-within > svg {
+  color: var(--blue);
+}
+.select-control select:disabled {
+  background: #f5f7fb;
+  border-color: var(--line);
+  color: #697891;
+  cursor: not-allowed;
+  opacity: 1;
+}
+.select-control:has(select:disabled) > svg {
+  color: #93a1b7;
+}
+.select-control option {
+  color: #17233b;
+}
+.select-control option:disabled {
+  color: #8591a6;
+}
+@supports (appearance: base-select) {
+  .select-control select,
+  .select-control select::picker(select) {
+    appearance: base-select;
+  }
+  .select-control select {
+    align-items: center;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .select-control select::picker-icon {
+    display: none;
+  }
+  .select-control select:open + svg {
+    transform: rotate(180deg);
+  }
+  .select-control select::picker(select) {
+    position-area: bottom span-right;
+    position-try-fallbacks: none;
+    align-self: start;
+    margin-block: 5px;
+    min-height: 54px;
+    max-height: min(260px, 100% - 12px);
+    overflow-y: auto;
+    padding: 5px;
+    border: 1px solid #dfe5ef;
+    border-radius: 12px;
+    background: white;
+    box-shadow: 0 8px 24px #23375824;
+  }
+  .select-control option:not([hidden]) {
+    display: flex;
+    align-items: center;
+    padding: 9px 10px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-radius: 7px;
+  }
+  .select-control option:enabled:hover,
+  .select-control option:focus-visible {
+    background: #f2f6fd;
+  }
+  .select-control option:checked {
+    background: #eaf0ff;
+    color: var(--blue);
+    font-weight: 600;
+  }
+  .select-control option::checkmark {
+    order: 1;
+    margin-left: auto;
+  }
+}
+.select-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #f0f5ff;
+  border-radius: 9px;
+  color: #425c89;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.select-hint svg {
+  margin-top: 2px;
+  color: var(--blue);
+}
 .formgrid > :only-child,
 .wide {
   grid-column: 1/-1;
@@ -94,6 +220,25 @@ footer .danger:first-child {
 }
 .member-identity {
   flex-wrap: wrap;
+}
+.profile-photo {
+  gap: 18px;
+}
+.profile-photo .avatar {
+  width: 76px;
+  height: 76px;
+  font-size: 24px;
+}
+.profile-photo .row {
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.profile-photo small {
+  margin-top: 6px;
+  font-size: 12px;
+}
+img.avatar {
+  object-fit: cover;
 }
 .login-password > div {
   position: relative;

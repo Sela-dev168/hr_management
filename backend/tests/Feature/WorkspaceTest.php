@@ -33,6 +33,7 @@ class WorkspaceTest extends TestCase
     {
         config(['session.driver' => 'database']);
         $company = $this->loginSuperAdmin('superadmin@example.com');
+        $this->createStaffRoles($company, 'Viewer');
         $identity = ['name' => 'test1', 'email' => 'test1@example.com'];
         $viewer = User::factory()->create($identity + ['password' => 'old-viewer-password']);
         $url = "/api/companies/$company";
@@ -58,6 +59,7 @@ class WorkspaceTest extends TestCase
     public function test_password_reset_respects_admin_superadmin_and_company_boundaries(): void
     {
         $company = $this->loginSuperAdmin('superadmin@example.com');
+        $this->createStaffRoles($company, 'Viewer');
         $superAdmin = auth()->user();
         $url = "/api/companies/$company";
         $admin = User::factory()->create(['password' => 'admin-test-password']);
@@ -172,6 +174,7 @@ class WorkspaceTest extends TestCase
     public function test_superadmin_and_admin_create_management_logins_without_switching_accounts(): void
     {
         $company = $this->loginSuperAdmin('superadmin@example.com');
+        $this->createStaffRoles($company, 'Manager', 'Viewer');
         $url = "/api/companies/$company";
         $password = 'testpass';
         $credentials = ['password' => $password, 'password_confirmation' => $password];
@@ -202,6 +205,7 @@ class WorkspaceTest extends TestCase
     {
         $this->postJson('/api/companies/1/user')->assertUnauthorized();
         $company = $this->loginSuperAdmin('superadmin@example.com');
+        $this->createStaffRoles($company, 'Viewer');
         $url = "/api/companies/$company/user";
         $fields = ['name' => 'Dara', 'email' => 'dara@example.com', 'role' => 'Viewer',
             'password' => 'valid-password', 'password_confirmation' => 'valid-password'];
@@ -221,6 +225,7 @@ class WorkspaceTest extends TestCase
     public function test_account_picker_only_lists_unassigned_management_accounts_for_superadmin_and_admin(): void
     {
         $company = $this->loginSuperAdmin('superadmin@example.com');
+        $this->createStaffRoles($company, 'Viewer', 'HR');
         $superAdmin = auth()->user();
         $url = "/api/companies/$company";
         $this->employee($company);
@@ -248,6 +253,7 @@ class WorkspaceTest extends TestCase
     public function test_settings_protect_superadmins_and_only_change_the_selected_members_access(): void
     {
         $company = $this->loginSuperAdmin('superadmin@example.com');
+        $this->createStaffRoles($company, 'Viewer', 'Manager', 'Attendance Officer', 'HR');
         $url = "/api/companies/$company";
         $other = User::factory()->create();
         DB::table('memberships')->insert(['company_id' => $company, 'user_id' => $other->id, 'role' => 'SuperAdmin']);
@@ -299,16 +305,17 @@ class WorkspaceTest extends TestCase
     public function test_only_superadmins_can_grant_change_or_revoke_admin_access(): void
     {
         $company = $this->loginSuperAdmin('superadmin@example.com');
+        $this->createStaffRoles($company, ...array_keys(self::STAFF_ROLES));
         $superAdmin = auth()->user();
         $url = "/api/companies/$company";
         $admin = User::factory()->create();
         $other = User::factory()->create();
         $staff = User::factory()->create();
-        $this->getJson("$url/dashboard")->assertJsonFragment(['assignable_roles' => config('hr.assignable_roles.SuperAdmin')]);
+        $roles = array_keys(self::STAFF_ROLES);
+        $this->getJson("$url/dashboard")->assertJsonPath('assignable_roles', ['Admin', ...$roles]);
         foreach ([$admin, $other] as $user) {
             $this->postJson("$url/settings", ['email' => $user->email, 'role' => 'Admin'])->assertOk();
         }
-        $roles = ['Viewer', 'HR', 'Manager', 'Attendance Officer'];
         $this->actingAs($admin)->getJson("$url/dashboard")->assertJsonPath('assignable_roles', $roles);
         foreach ([$superAdmin, $admin, $other] as $protected) {
             foreach (['HR', 'Remove'] as $role) {
@@ -330,9 +337,69 @@ class WorkspaceTest extends TestCase
         $this->actingAs($other)->getJson("$url/dashboard")->assertForbidden();
     }
 
+    public function test_all_department_create_options_and_editor_access(): void
+    {
+        $company = $this->loginSuperAdmin('superadmin@example.com');
+        $this->createStaffRoles($company, ...array_keys(self::STAFF_ROLES));
+        $url = "/api/companies/$company";
+        $employee = ['employee_id' => $this->employee($company)];
+        $options = [
+            ['role' => 'SuperAdmin', 'label' => 'SuperAdmin', 'assignable' => false],
+            ['role' => 'Admin', 'label' => 'Administrator', 'assignable' => true],
+        ];
+        $this->getJson("$url/dashboard")->assertJsonPath('all_department_user_roles', $options);
+        $admin = User::factory()->create();
+        $this->postJson("$url/settings", ['role' => 'Admin', 'email' => $admin->email])->assertOk();
+        $options[1]['assignable'] = false;
+        $this->actingAs($admin)->getJson("$url/dashboard")->assertJsonPath('all_department_user_roles', $options);
+        $account = ['name' => 'Sam', 'email' => 'sam@example.com', 'department_id' => DB::table('departments')->value('id'),
+            'password' => 'secret-password', 'password_confirmation' => 'secret-password'];
+        foreach (['Administrator', 'Admin'] as $role) {
+            $this->postJson("$url/user", compact('role') + $account)->assertJsonValidationErrors('role');
+        }
+        $this->postJson("$url/user", ['role' => 'Editor'] + $account)->assertOk();
+        $editor = User::whereEmail($account['email'])->firstOrFail();
+        $this->actingAs($editor)->getJson("$url/dashboard")->assertJsonPath('all_department_user_roles', [])
+            ->assertJsonPath('actions', ['view:employees', 'employee', 'department', 'view:attendance', 'attendance', 'view:leaves', 'leaves', 'editLeave']);
+        $day = today()->addDay()->toDateString();
+        $leave = $employee + ['start' => $day, 'end' => $day, 'type' => 'Annual'];
+        $this->postJson("$url/leaves", $leave)->assertOk();
+        $id = DB::table('leaves')->value('id');
+        $edit = ['id' => $id, 'type' => 'Sick'] + $leave;
+        $this->postJson("$url/editLeave", $edit)->assertOk();
+        $this->assertDatabaseHas('leaves', ['id' => $id, 'type' => 'Sick', 'status' => 'Pending']);
+        $this->assertDatabaseCount('leaves', 1);
+        foreach (['decision', 'payroll', 'settings', 'archive', 'user'] as $action) {
+            $this->postJson("$url/$action", $edit)->assertForbidden();
+        }
+        $this->actingAs($admin)->postJson("$url/decision", $edit + ['status' => 'Rejected'])->assertOk();
+        $this->actingAs($editor)->postJson("$url/editLeave", $edit)->assertNotFound();
+        $this->actingAs($admin)->postJson("$url/roles/delete", ['role' => 'Viewer'])->assertOk();
+        $this->getJson("$url/dashboard")->assertJsonPath('all_department_user_roles', $options);
+    }
+
+    public function test_all_department_options_only_include_system_roles(): void
+    {
+        $company = $this->loginSuperAdmin('superadmin@example.com');
+        $this->createStaffRoles($company, 'HR');
+        $url = "/api/companies/$company";
+        $this->postJson("$url/roles/update", [
+            'original_role' => 'HR', 'role' => 'Recruiter', 'department_id' => null, 'permissions' => [],
+        ])->assertOk();
+        $this->postJson("$url/roles", [
+            'role' => 'Developer', 'department_id' => DB::table('departments')->value('id'), 'permissions' => [],
+        ])->assertOk();
+        $dashboard = $this->getJson("$url/dashboard")->assertOk();
+        $names = array_column($dashboard->json('all_department_user_roles'), 'role');
+        $this->assertSame(['SuperAdmin', 'Admin'], $names);
+        $this->assertContains('Recruiter', $dashboard->json('assignable_roles'));
+        $this->assertContains('Developer', $dashboard->json('assignable_roles'));
+    }
+
     public function test_manager_and_attendance_officer_have_separate_permissions(): void
     {
         $company = $this->loginSuperAdmin('superadmin@example.com');
+        $this->createStaffRoles($company, 'Manager', 'Attendance Officer');
         $url = "/api/companies/$company";
         $employee = ['employee_id' => $this->employee($company)];
         $manager = User::factory()->create();
@@ -345,7 +412,7 @@ class WorkspaceTest extends TestCase
         }
 
         $attendance = $employee + ['day' => today()->toDateString(), 'status' => 'Present', 'check_in' => '08:30'];
-        $this->actingAs($officer)->getJson("$url/dashboard")->assertJsonPath('actions', [...config('hr.role_actions.Viewer'), 'attendance']);
+        $this->actingAs($officer)->getJson("$url/dashboard")->assertJsonPath('actions', ['view:employees', 'view:attendance', 'attendance', 'view:leaves']);
         $this->postJson("$url/attendance", $attendance)->assertOk();
         $this->postJson("$url/attendance", ['check_in' => '09:00'] + $attendance)->assertOk();
         $this->assertDatabaseHas('attendance', $employee + ['check_in' => '09:00']);
@@ -354,7 +421,7 @@ class WorkspaceTest extends TestCase
         $this->postJson("$url/decision", $employee + ['id' => $leaves[0], 'status' => 'Approved'])->assertForbidden();
 
         $this->actingAs($manager)->getJson("$url/dashboard")
-            ->assertJsonPath('actions', [...config('hr.role_actions.Viewer'), 'decision', 'view:users'])
+            ->assertJsonPath('actions', self::STAFF_ROLES['Manager'])
             ->assertJsonCount(3, 'members')->assertJsonCount(0, 'assignable_roles');
         $this->postJson("$url/attendance", $attendance)->assertForbidden();
         foreach (['Approved', 'Rejected'] as $index => $status) {
@@ -377,6 +444,7 @@ class WorkspaceTest extends TestCase
     public function test_account_directory_is_company_scoped_read_only_and_revocable(): void
     {
         $company = $this->loginSuperAdmin('superadmin@example.com');
+        $this->createStaffRoles($company, 'Manager');
         $superAdmin = auth()->user();
         $url = "/api/companies/$company";
         $manager = User::factory()->create();
@@ -388,10 +456,13 @@ class WorkspaceTest extends TestCase
 
         $response = $this->actingAs($manager)->getJson("$url/dashboard")->assertOk()
             ->assertJsonCount(3, 'members')->assertJsonCount(0, 'assignable_roles')
-            ->assertJsonCount(0, 'editable_roles')->assertJsonCount(1, 'role_permissions');
+            ->assertJsonCount(0, 'editable_roles')->assertJsonCount(0, 'permission_defaults')
+            ->assertJsonPath('role_permissions', array_replace(config('hr.role_actions'), ['Manager' => ['view:users']]))
+            ->assertJsonPath('actions', ['view:users']);
         foreach (['SuperAdmin' => $superAdmin, 'Admin' => $admin, 'Manager' => $manager] as $role => $member) {
             $this->assertContains([
                 'user_id' => $member->id, 'name' => $member->name, 'email' => $member->email, 'role' => $role,
+                'department_id' => null, 'profile_photo' => null,
             ], $response->json('members'));
         }
         $this->getJson("$url/available-accounts")->assertForbidden();
@@ -399,12 +470,15 @@ class WorkspaceTest extends TestCase
             $this->postJson("$url/$action")->assertForbidden();
         }
         $this->actingAs($superAdmin)->postJson("$url/role-permissions", ['role' => 'Manager', 'permissions' => []])->assertOk();
-        $this->actingAs($manager)->getJson("$url/dashboard")->assertJsonCount(0, 'members');
+        $this->actingAs($manager)->getJson("$url/dashboard")->assertJsonCount(0, 'members')
+            ->assertJsonCount(3, 'role_permissions')
+            ->assertJsonPath('role_permissions.Manager', [])->assertJsonPath('actions', []);
     }
 
     public function test_permissions_apply_to_all_members_of_one_role_and_revocations_take_effect_on_the_next_request(): void
     {
         $company = $this->loginSuperAdmin('superadmin@example.com');
+        $this->createStaffRoles($company, 'Viewer');
         $superAdmin = auth()->user();
         $url = "/api/companies/$company";
         $employee = ['employee_id' => $this->employee($company)];
@@ -441,6 +515,7 @@ class WorkspaceTest extends TestCase
     public function test_admin_can_configure_staff_roles_but_cannot_delegate_management_or_edit_protected_roles(): void
     {
         $company = $this->loginSuperAdmin('superadmin@example.com');
+        $this->createStaffRoles($company, 'Manager');
         $url = "/api/companies/$company";
         $admin = User::factory()->create();
         $this->postJson("$url/settings", ['email' => $admin->email, 'role' => 'Admin'])->assertOk();
@@ -451,18 +526,20 @@ class WorkspaceTest extends TestCase
         foreach ([['settings'], ['rolePermissions'], ['decision'], ['invalid'], ['employee', 'archive'], ['view:employees', 'view:employees']] as $invalid) {
             $this->postJson("$url/role-permissions", ['role' => 'Manager', 'permissions' => $invalid])->assertUnprocessable();
         }
-        $this->assertDatabaseCount('role_permissions', 0);
+        $this->assertDatabaseCount('role_permissions', 1);
+        $this->getJson("$url/dashboard")->assertJsonPath('role_permissions.Manager', self::STAFF_ROLES['Manager']);
         $this->postJson("$url/role-permissions", ['role' => 'Manager', 'permissions' => ['view:attendance', 'locations']])->assertOk();
         $this->assertDatabaseHas('role_permissions', ['role' => 'Manager', 'company_id' => $company, 'updated_by' => $admin->id]);
         $other = $this->legacyCompany($admin->id);
         config(['hr.company_id' => $other]);
-        $this->getJson("/api/companies/$other/dashboard")->assertJsonPath('role_permissions.Manager', config('hr.role_actions.Manager'));
+        $this->getJson("/api/companies/$other/dashboard")->assertJsonMissingPath('role_permissions.Manager');
     }
 
     public function test_hr_can_edit_attendance_but_cannot_set_or_read_pay(): void
     {
         User::factory()->create(['name' => 'SuperAdmin', 'email' => 'hr@example.com', 'password' => 'secret-password']);
         $company = $this->loginSuperAdmin('manager@example.com');
+        $this->createStaffRoles($company, 'HR');
         $id = $this->employee($company);
         $url = "/api/companies/$company";
         $this->postJson("$url/settings", ['email' => 'hr@example.com', 'role' => 'HR'])->assertOk();
@@ -489,6 +566,7 @@ class WorkspaceTest extends TestCase
     {
         $this->getJson('/api/companies/1/dashboard')->assertUnauthorized();
         $b = $this->loginSuperAdmin('two@example.com');
+        $this->createStaffRoles($b, 'Viewer');
         $credentials = ['name' => 'SuperAdmin', 'email' => 'one@example.com', 'password' => 'secret-password'];
         $other = User::factory()->create($credentials);
         $a = $this->legacyCompany($other->id);

@@ -1,11 +1,12 @@
 import { Building2, Pencil } from 'lucide-react'
 import UserManagement from '@/features/users/UserManagement'
-import { useText } from '@/i18n/useText'
+import { roleName, useText } from '@/i18n/useText'
 import type { Company, DialogState, Overview, Session } from '@/types'
 import RolePermission from './RolePermission'
 
 type Props = {
   section: 'users' | 'settings'
+  initialRole?: string
   company: Company
   user: NonNullable<Session['user']>
   data: Overview
@@ -14,7 +15,7 @@ type Props = {
   saved: (role: string, permissions: string[]) => void
 }
 
-export default function Settings({ section, company, user, data, token, open, saved }: Props) {
+export default function Settings({ section, initialRole, company, user, data, token, open, saved }: Props) {
   const t = useText()
   return (
     <div className="settings">
@@ -34,7 +35,8 @@ export default function Settings({ section, company, user, data, token, open, sa
           </div>
           <div className="row my-role">
             {t('Your role', 'តួនាទីរបស់អ្នក')}
-            <span className="badge" data-role={data.role}>{t(data.role)}</span>
+            <span className="badge" data-role={data.role}>{roleName(data.role)}</span>
+            {data.department_id != null && <span>· {data.departments[0]?.name}</span>}
           </div>
           {data.actions.includes('settings') && (
             <button className="secondary" onClick={() => open({ kind: 'settings' })}>
@@ -45,7 +47,7 @@ export default function Settings({ section, company, user, data, token, open, sa
         </section>
       )}
       <div hidden={section !== 'settings'}>
-        <RolePermission company={company} data={data} token={token} saved={saved} />
+        <RolePermission initialRole={initialRole} company={company} data={data} token={token} saved={saved} />
       </div>
       {section === 'users' && (
         <UserManagement company={company} user={user} data={data} open={open} />

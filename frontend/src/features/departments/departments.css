@@ -1,0 +1,377 @@
+.departments {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  container-type: inline-size;
+}
+.department-empty,
+.department-no-results {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 48px 20px;
+}
+.department-empty h2 {
+  font-size: 19px;
+}
+.department-empty p {
+  margin: 7px 0 22px;
+  color: #61728a;
+}
+.department-tree {
+  display: grid;
+  position: relative;
+  justify-items: center;
+  grid-template-columns: repeat(3, 64px);
+  gap: 32px 0;
+  margin-bottom: 24px;
+}
+.department-tree::before,
+.department-tree::after {
+  content: '';
+  position: absolute;
+  border: 2px solid #c3d5ff;
+  border-bottom: none;
+  border-radius: 9px 9px 0 0;
+  inset: 66px 31px 32px;
+}
+.department-tree::after {
+  inset: 48px auto 32px;
+  border-width: 0 0 0 2px;
+}
+.department-tree svg,
+.department-summary svg {
+  color: var(--blue);
+  background: #ebf1ff;
+  width: 44px;
+  height: 44px;
+  padding: 11px;
+  border-radius: 13px;
+}
+.department-tree svg {
+  z-index: 1;
+  width: 38px;
+  height: 38px;
+  padding: 9px;
+  box-shadow: 0 0 0 3px white, 0 4px 12px #214e9c22;
+}
+.department-tree svg:first-child {
+  grid-column: 1 / -1;
+  width: 52px;
+  height: 52px;
+  padding: 13px;
+  color: white;
+  background: linear-gradient(135deg, #598bff, #2354ea);
+}
+.department-summary {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.department-summary > div {
+  position: relative;
+  border-radius: 15px;
+  background: white;
+  border: 1px solid var(--line);
+  padding: 16px 16px 16px 78px;
+}
+.department-summary dt {
+  font-size: 13px;
+  color: #596a85;
+  font-weight: 530;
+}
+.department-summary svg {
+  position: absolute;
+  top: calc(50% - 22px);
+  left: 19px;
+}
+.department-summary > div:nth-child(2) svg,
+.department-tree svg:last-child,
+.department-roles .symbol {
+  color: #7751ce;
+  background: #f1edff;
+}
+.department-summary > div:last-child svg,
+.department-tree svg:nth-child(3) {
+  color: #078778;
+  background: #def8f2;
+}
+.department-summary dd {
+  margin: 3px 0 0;
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+.department-directory {
+  padding-block: 0;
+}
+.department-toolbar {
+  padding-block: 17px;
+}
+.departments .search {
+  background: #f8fafd;
+  width: min(100%, 310px);
+}
+.department-no-results {
+  border-top: 1px solid var(--line);
+  gap: 12px;
+  color: var(--muted);
+}
+.department-panel {
+  scroll-margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-block: 18px;
+}
+.department-no-roles {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 18px;
+  border-radius: 10px;
+  background: #f8fafd;
+  color: #61728a;
+  font-size: 13px;
+}
+.department-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.department-heading h2 button,
+.employee-count,
+.department-role-count {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.department-actions {
+  margin-left: auto;
+}
+.department-actions .icon[aria-expanded='true'] {
+  background: #eaf0ff;
+  color: var(--blue);
+}
+.department-actions .dropdown {
+  width: max-content;
+}
+.department-actions .dropdown.above {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+.department-actions .danger {
+  gap: 8px;
+  text-decoration: none;
+}
+.department-heading h2 {
+  min-width: 0;
+  max-width: 100%;
+}
+.department-heading h2 button {
+  font: inherit;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.department-heading h2 button:hover {
+  color: var(--blue);
+}
+.department-heading h2 button > svg {
+  color: var(--muted);
+  transition: transform .15s;
+}
+.department-heading h2 [aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+.department-heading .symbol {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+}
+.employee-count,
+.department-role-count {
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: #f1f5fc;
+  padding: 6px 9px;
+  color: #466083;
+  font-size: 12px;
+  gap: 6px;
+}
+.department-role-count {
+  color: #6845bb;
+  background: #f3efff;
+  font-weight: 550;
+}
+button.employee-count:hover {
+  color: var(--blue);
+  background: #e6efff;
+}
+.department-roles {
+  margin-top: 18px;
+  white-space: normal;
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+}
+.department-roles thead th {
+  padding-block: 11px;
+  background: #f4f7fc;
+  font-size: 12px;
+}
+.department-roles thead th:first-child {
+  width: 28%;
+  border-radius: 8px 0 0 8px;
+}
+.department-roles thead th:last-child {
+  border-radius: 0 8px 8px 0;
+}
+.department-roles thead .role-actions-cell {
+  width: max(14%, 110px);
+}
+.department-roles .role-actions-cell {
+  text-align: right;
+}
+.role-actions {
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+:is(.department-actions, .role-actions) .danger:hover {
+  background: #fff0f2;
+}
+.department-roles tbody th {
+  background: transparent;
+  color: inherit;
+}
+.department-roles tbody :is(td, th) {
+  padding-block: 12px;
+}
+.department-roles tr:last-child :is(td, th) {
+  border-bottom: 0;
+}
+.department-roles tbody tr:last-child :is(td, th) {
+  padding-bottom: 0;
+}
+.department-users {
+  align-items: center;
+  display: flex;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  font-weight: 550;
+}
+.department-users .row {
+  gap: 8px;
+  min-width: 0;
+}
+.department-users .avatar {
+  width: 30px;
+  height: 30px;
+  font-size: 11px;
+}
+@container (max-width: 620px) {
+  .department-summary {
+    gap: 7px;
+  }
+  .department-summary > div {
+    padding: 12px 3px;
+    text-align: center;
+    border-radius: 12px;
+  }
+  .department-summary dt {
+    font-size: 12px;
+  }
+  .department-summary svg {
+    position: static;
+    width: 32px;
+    height: 32px;
+    padding: 7px;
+    display: block;
+    margin: 0 auto 6px;
+    border-radius: 10px;
+  }
+  .department-summary dd {
+    font-size: 20px;
+  }
+  .department-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .departments .search {
+    width: 100%;
+  }
+  .department-heading {
+    flex-wrap: wrap;
+    gap: 10px 6px;
+  }
+  .department-heading h2 {
+    flex: 1 1 0;
+  }
+  .department-actions {
+    order: 1;
+  }
+  .department-heading::after {
+    content: '';
+    order: 2;
+    flex-basis: 100%;
+    margin-block: -5px;
+  }
+  .employee-count,
+  .department-role-count {
+    order: 3;
+  }
+  .department-heading h2 button {
+    width: 100%;
+    justify-content: start;
+  }
+  .department-heading h2 button > svg {
+    margin-left: auto;
+  }
+  .department-roles,
+  .department-roles tbody {
+    display: block;
+    width: 100%;
+  }
+  .department-roles thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .department-roles tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 4px;
+    padding: 13px 0;
+    border-top: 1px solid var(--line);
+  }
+  .department-roles tbody tr:last-child {
+    padding-bottom: 0;
+  }
+  .department-roles tbody tr :is(td, th) {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+  .department-roles .role-actions-cell {
+    grid-area: 1 / 2;
+  }
+  .department-roles td[data-label] {
+    grid-column: 1 / -1;
+    margin-left: 43px;
+  }
+  .department-roles td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    color: #516078;
+    font-size: 12px;
+    font-weight: 600;
+  }
+}

@@ -33,5 +33,10 @@ export function date(value: string, long = false, kh = false) {
   )
 }
 
+export function dateRangeWithYear(start: string, end: string, kh: boolean) {
+  const format = (value: string) => date(value, false, kh) + (kh ? ' ' : ', ') + value.slice(0, 4)
+  return start === end ? format(start) : format(start) + ' – ' + format(end)
+}
+
 export const money = (n: number) =>
   Number(n).toLocaleString('en-US', { style: 'currency', currency: 'USD' })

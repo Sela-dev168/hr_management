@@ -1,5 +1,4 @@
 import {
-  Bell,
   CalendarDays,
   CalendarRange,
   ChartNoAxesCombined,
@@ -12,30 +11,34 @@ import {
   Plus,
   Search,
   Settings,
+  BriefcaseBusiness,
   UserCog,
+  UserPen,
   Users,
   X,
 } from 'lucide-react'
 import { useContext, useEffect, useRef, useState } from 'react'
-import { api, prefix } from '@/api/client'
+import { api, photoUrl, prefix } from '@/api/client'
 import { Brand } from '@/components/Brand'
-import { AccountMenu, Language } from '@/components/HeaderControls'
+import { AccountMenu, Language, Notifications } from '@/components/HeaderControls'
 import Dashboard from '@/features/dashboard/Dashboard'
 import Departments from '@/features/departments/Departments'
 import Directory from '@/features/directory/Directory'
 import Reports from '@/features/reports/Reports'
 import SettingsPage from '@/features/settings/Settings'
+import ProfileDialog from '@/features/users/ProfileDialog'
+import { UserManagementActions } from '@/features/users/UserManagement'
 import { useRefresh } from '@/hooks/useRefresh'
-import { Khmer, useText } from '@/i18n/useText'
-import type { DialogState, Overview, Section, Session } from '@/types'
+import { Khmer, roleName, useText } from '@/i18n/useText'
+import type { DialogState, Overview, Row, Section, Session } from '@/types'
 import { date } from '@/utils/format'
 import LocalTime from './LocalTime'
-import WorkspaceDialog from './WorkspaceDialog'
+import WorkspaceDialog, { type SaveResult } from './WorkspaceDialog'
 
 const pages = {
   dashboard: ['Dashboard', LayoutDashboard],
   employees: ['Employees', Users],
-  departments: ['Departments', Network],
+  departments: ['Departments & Roles', Network],
   attendance: ['Attendance', Clock3],
   leaves: ['Leave requests', CalendarRange],
   payroll: ['Payroll', CircleDollarSign],
@@ -76,7 +79,7 @@ export default function Workspace({ session, update, toggle }: ShellProps) {
     api<Overview>(prefix(company.id) + 'dashboard')
       .then((d) => {
         if (active) {
-          const access = [d.role, ...d.actions].join('|')
+          const access = [d.role, d.department_id, ...d.actions].join('|')
           if (lastAccess.current && lastAccess.current !== access) {
             setModal(undefined)
             setSection('dashboard')
@@ -126,15 +129,31 @@ export default function Workspace({ session, update, toggle }: ShellProps) {
     setSequence((n) => n + 1)
     window.scrollTo(0, 0)
   }
-  function saved(s?: Session, decision?: string) {
+  function review(row: Row) {
+    if (data?.actions.includes('decision') && row.status === 'Pending') {
+      setModal({ kind: 'decision', row })
+    } else {
+      go('leaves', '', '', row.id)
+    }
+  }
+  function saved(s?: Session, result?: SaveResult) {
     if (s) update(s)
     setModal(undefined)
     refresh()
-    if (decision && modal?.row) {
+    if (result && 'decision' in result && modal?.row) {
       go('leaves', '', modal.search, modal.row.id)
-      setNotice(modal.row.name + ' · ' + t(decision))
+      setNotice(modal.row.name + ' · ' + t(result.decision))
     } else if (modal?.kind === 'user-password') {
       setNotice(t('Password reset', 'បានកំណត់ពាក្យសម្ងាត់ថ្មី') + ' · ' + modal.member?.name)
+    } else if (result && 'departmentId' in result) {
+      go('departments', String(result.departmentId))
+      setNotice(modal?.position ? t('Changes saved', 'បានរក្សាទុក') : t('Role created'))
+    } else if (modal?.kind === 'delete-role' || modal?.kind === 'delete-position') {
+      setNotice(t('Role deleted'))
+    } else if (modal?.kind === 'department' && !modal.dept) {
+      setNotice(t('Department created', 'បានបង្កើតផ្នែក'))
+    } else if (modal?.kind === 'delete-department') {
+      setNotice(t('Department deleted'))
     } else {
       setNotice(modal?.kind === 'user' ? t('User created') : t('Changes saved', 'បានរក្សាទុក'))
     }
@@ -203,17 +222,19 @@ export default function Workspace({ session, update, toggle }: ShellProps) {
             <kbd>Ctrl K</kbd>
           </form> : <span style={{ marginRight: 'auto' }} />}
           <Language toggle={toggle} />
-          {visible('leaves') && <button
-            className="bell icon"
-            aria-label={t('Leave requests')}
-            onClick={() => go('leaves', data?.pending ? 'Pending' : '')}
-          >
-            <Bell size={20} />
-            {!!data?.pending && <i />}
-          </button>}
+          {data && visible('leaves') && (
+            <Notifications
+              companyId={company.id}
+              data={data}
+              refresh={refresh}
+              review={review}
+              viewRequests={(status) => go('leaves', status)}
+            />
+          )}
           <AccountMenu
             name={session.user!.name}
-            sub={t(data?.role ?? company.role)}
+            photo={photoUrl(company.id, session.user!.profile_photo)}
+            sub={roleName(data?.role ?? company.role)}
             signOut={async () => {
               try {
                 update(await api<Session>('logout', {}, session.token))
@@ -222,6 +243,12 @@ export default function Workspace({ session, update, toggle }: ShellProps) {
               }
             }}
           >
+            {data?.actions.includes('editProfile') && !company.demo && (
+              <button onClick={() => setModal({ kind: 'profile' })}>
+                <UserPen size={16} />
+                {t('Edit profile', 'កែប្រវត្តិរូប')}
+              </button>
+            )}
             <button onClick={() => go('settings')}>
               <Settings size={16} />
               {t('Settings')}
@@ -234,40 +261,47 @@ export default function Workspace({ session, update, toggle }: ShellProps) {
               <h1>{t(pages[section][0])}</h1>
               {section === 'settings' ? (
                 <small>{t('Company information and role permissions', 'ព័ត៌មានក្រុមហ៊ុន និងសិទ្ធិតាមតួនាទី')}</small>
-              ) : section !== 'users' && today && (
+              ) : section === 'departments' ? (
+                <small>{t('Manage employee positions by department', 'គ្រប់គ្រងតួនាទីការងាររបស់បុគ្គលិកតាមផ្នែក')}</small>
+              ) : section === 'users' ? (
+                <small>{t('Manage system accounts and access permissions', 'គ្រប់គ្រងគណនី និងសិទ្ធិចូលប្រើប្រព័ន្ធ')}</small>
+              ) : today && (
                 <small>
                   <CalendarDays size={15} />
                   {date(today, true, kh)}
                 </small>
               )}
             </div>
-            {button && data?.actions.includes(button[0]) && (
-              <button className="primary" onClick={() => setModal({ kind: button[0] })}>
-                <Plus size={18} />
-                {t(button[1])}
-              </button>
-            )}
+            <div className="row heading-actions">
+              {section === 'users' && data && (
+                <UserManagementActions company={company} data={data} open={setModal} />
+              )}
+              {section === 'departments' && !company.demo && data?.actions.includes('createPosition') && data.departments.length > 0 && (
+                <button className="secondary" onClick={() => setModal({ kind: 'position', dept: data.departments.find((d) => d.id === data.department_id) })}>
+                  <BriefcaseBusiness size={18} />{t('Create employee role')}
+                </button>
+              )}
+              {button && data?.actions.includes(button[0] === 'department' ? 'createDepartment' : button[0]) && (
+                <button className="primary" onClick={() => setModal({ kind: button[0] })}>
+                  <Plus size={18} />
+                  {t(button[1])}
+                </button>
+              )}
+            </div>
           </div>
           {error && <p className="error">{error}</p>}
           {data ? (
             section === 'dashboard' ? (
-              <Dashboard
-                data={data}
-                go={go}
-                review={(row) =>
-                  data.actions.includes('decision') && row.status === 'Pending'
-                    ? setModal({ kind: 'decision', row })
-                    : go('leaves', '', '', row.id)
-                }
-              />
+              <Dashboard data={data} go={go} review={review} />
             ) : section === 'departments' ? (
-              <Departments data={data} open={setModal} go={go} />
+              <Departments key={sequence} data={data} company={company} initialDepartment={Number(filter)} open={setModal} go={go} />
             ) : section === 'reports' ? (
               <Reports days={data.days} />
             ) : section === 'settings' || section === 'users' ? (
               <SettingsPage
                 key={data.role}
                 section={section}
+                initialRole={section === 'settings' ? filter : undefined}
                 company={company}
                 user={session.user!}
                 data={data}
@@ -300,10 +334,19 @@ export default function Workspace({ session, update, toggle }: ShellProps) {
           )}
         </main>
       </div>
-      {modal && data && (
+      {modal?.kind === 'profile' && data?.actions.includes('editProfile') && !company.demo && (
+        <ProfileDialog
+          user={session.user!}
+          companyId={company.id}
+          token={session.token}
+          close={() => setModal(undefined)}
+          saved={(user) => saved({ ...session, user })}
+        />
+      )}
+      {modal && modal.kind !== 'profile' && data && (
         <WorkspaceDialog
           key={modal.kind}
-          modal={modal}
+          modal={{ ...modal, kind: modal.kind }}
           company={company}
           data={data}
           token={session.token}

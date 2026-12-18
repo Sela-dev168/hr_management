@@ -1,6 +1,7 @@
 import { useText } from '@/i18n/useText'
 
-export function Avatar({ name }: { name: string }) {
+export function Avatar({ name, photo }: { name: string; photo?: string }) {
+  if (photo) return <img className="avatar" src={photo} alt="" loading="lazy" />
   const index = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % 6
   return (
     <span className={'avatar a' + index}>
@@ -14,10 +15,10 @@ export function Avatar({ name }: { name: string }) {
     </span>
   )
 }
-export function Person({ name, sub }: { name: string; sub?: string }) {
+export function Person({ name, sub, photo }: { name: string; sub?: string; photo?: string }) {
   return (
     <div className="person">
-      <Avatar name={name} />
+      <Avatar name={name} photo={photo} />
       <div>
         <strong>{name}</strong>
         {sub && <small>{sub}</small>}

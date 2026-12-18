@@ -1,35 +1,65 @@
-import { KeyRound, X } from 'lucide-react'
+import { BriefcaseBusiness, Info, KeyRound, Network, ShieldCheck, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { api, prefix } from '@/api/client'
+import { api, photoUrl, prefix } from '@/api/client'
+import SelectField from '@/components/SelectField'
 import { Person } from '@/components/ui'
 import EmployeePicker from '@/features/directory/EmployeePicker'
 import LeaveFields from '@/features/leaves/LeaveFields'
 import PayrollFields from '@/features/payroll/PayrollFields'
+import PermissionFields from '@/features/settings/PermissionFields'
 import AccountPicker, { type Account } from '@/features/users/AccountPicker'
-import { useText } from '@/i18n/useText'
+import ProfilePhotoPicker, { type PhotoSelection } from '@/features/users/ProfilePhotoPicker'
+import { roleName, useText } from '@/i18n/useText'
 import type { Company, DialogState, FormValues, Overview, Session } from '@/types'
 
+export type SaveResult = { departmentId: number } | { decision: string }
+
 type Props = {
-  modal: DialogState
+  modal: DialogState & { kind: Exclude<DialogState['kind'], 'profile'> }
   company: Company
   data: Overview
   token: string
   day: string
   close: () => void
   open: (m: DialogState) => void
-  saved: (s?: Session, decision?: string) => void
+  saved: (s?: Session, result?: SaveResult) => void
 }
 export default function WorkspaceDialog({ modal, company, data, token, day, close, open, saved }: Props) {
   const t = useText(),
-    { kind, row: r, dept, member } = modal
+    { kind, row: r, dept, position, member, role: originalRole } = modal
+  const initialRoleName = originalRole ? roleName(originalRole) : ''
+  const roleDepartment = originalRole && Object.hasOwn(data.role_departments, originalRole)
+    ? data.role_departments[originalRole] : null
+  const roleInUse = !!originalRole && data.members.some((m) => m.role === originalRole)
   const ref = useRef<HTMLDialogElement>(null)
   const [changingPassword, setChangingPassword] = useState(false)
+  const [upload, setUpload] = useState<PhotoSelection>()
   const [removing, setRemoving] = useState(false)
   const [account, setAccount] = useState<Account | undefined>(member)
-  const [selectedRole, setSelectedRole] = useState(member?.role ?? 'Viewer')
-  const canSelectRole = kind === 'user' || !!account
-  const awaitingSelection = kind === 'member' && !removing && (!account || account.role === selectedRole)
-  const roleAccess = data.role_permissions[selectedRole] ?? []
+  const employeeForm = kind === 'employee'
+  const [selectedRole, setSelectedRole] = useState(employeeForm ? r?.position ?? '' : member?.role ?? '')
+  const [permissions, setPermissions] = useState<string[]>(() => originalRole ? data.role_permissions[originalRole] : [])
+  const [department, setDepartment] = useState(String(employeeForm ? r?.department_id ?? '' :
+    dept?.id ?? member?.department_id ?? (member ? 'all' : '')))
+  const canSelectDepartment = employeeForm || !!account
+  const roleOptions = !department ? [] : employeeForm
+    ? data.employee_positions.filter((p) => p.department_id === Number(department))
+        .map(({ name }) => ({ role: name, label: name, assignable: true }))
+    : department === 'all' ? data.all_department_user_roles
+    : data.assignable_roles.filter((role) => role !== 'Admin' &&
+        (!Object.hasOwn(data.role_departments, role) || data.role_departments[role] === Number(department)))
+        .map((role) => ({ role, label: roleName(role), assignable: true }))
+  const availableRoles = roleOptions.filter((option) => option.assignable).map((option) => option.role)
+  // Keep a previous free-text job title when editing the same employee.
+  const previousPosition = employeeForm && r && String(r.department_id) === department &&
+    !availableRoles.includes(r.position) ? r.position : undefined
+  const awaitingSelection = kind === 'user' ? !data.assignable_roles.includes(selectedRole) : employeeForm
+    ? !department || (!availableRoles.includes(selectedRole) && selectedRole !== previousPosition)
+    : kind === 'member' && !removing && (
+    !canSelectDepartment || !availableRoles.includes(selectedRole) ||
+    (account?.role === selectedRole && String(account.department_id ?? 'all') === department)
+  )
+  const roleAccess = kind === 'user' ? data.role_permissions[selectedRole] ?? [] : []
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   const [attendance, setAttendance] = useState(r?.status === 'Unmarked' ? 'Present' : r?.status)
@@ -40,8 +70,14 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
   const title = {
     employee: r ? 'Edit employee' : 'Add employee',
     department: dept ? 'Edit department' : 'Add department',
+    'delete-department': 'Delete department',
+    position: position ? 'Edit employee role' : 'Create employee role',
+    'delete-position': 'Delete employee role',
+    role: originalRole ? 'Edit system role' : 'Create system role',
+    'delete-role': 'Delete system role',
     attendance: 'Attendance',
     leaves: 'New request',
+    editLeave: 'Edit leave request',
     payroll: 'Record pay',
     decision: 'Review',
     archive: 'Archive',
@@ -50,6 +86,44 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
     'user-password': 'Reset password',
     member: account?.role ? 'Edit access' : 'Grant access',
   }[kind]
+  const noRoles = !!department && !roleOptions.length && !previousPosition
+  const departmentAndRole = (
+    <>
+      <SelectField label={t('Department')} icon={Network} placeholder={t('Select department', 'ជ្រើសរើសផ្នែក')}
+        name="department_id" required disabled={busy || !canSelectDepartment} value={department}
+        onChange={(e) => {
+          setDepartment(e.target.value)
+          setSelectedRole('')
+          setError('')
+        }}>
+        {data.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        {!employeeForm && <option value="all">{t('All departments')}</option>}
+      </SelectField>
+      <SelectField label={t(employeeForm ? 'Employee role' : 'System role')} icon={employeeForm ? BriefcaseBusiness : ShieldCheck}
+        placeholder={noRoles ? t('No roles yet', 'មិនទាន់មានតួនាទី') : t('Select role', 'ជ្រើសរើសតួនាទី')}
+        name={employeeForm ? (selectedRole === previousPosition ? 'position' : 'position_role') : 'role'}
+        required disabled={busy || !canSelectDepartment || !department || noRoles} value={selectedRole}
+        onChange={(e) => setSelectedRole(e.target.value)}>
+        {previousPosition && <option value={previousPosition}>{previousPosition}</option>}
+        {roleOptions.map(({ role, label, assignable }) => (
+          <option key={role} value={role} disabled={!assignable}>{label}</option>
+        ))}
+      </SelectField>
+      {department && !availableRoles.length && !previousPosition && (
+        <small className="wide select-hint" role="status">
+          <Info size={16} aria-hidden="true" />
+          {department === 'all'
+            ? t('Only SuperAdmin can assign Administrator. Select a specific department for other roles.',
+              'មានតែ SuperAdmin អាចផ្ដល់តួនាទី Administrator បាន។ សូមជ្រើសផ្នែកជាក់លាក់សម្រាប់តួនាទីផ្សេងទៀត។')
+            : !company.demo && data.actions.includes(employeeForm ? 'createPosition' : 'createRole')
+              ? employeeForm ? t('Create an employee role in Departments & Roles first.',
+                'សូមបង្កើតតួនាទីបុគ្គលិកនៅ «ផ្នែក និងតួនាទី» ជាមុន។')
+                : t('Create a system role in User Management first.', 'សូមបង្កើតតួនាទីប្រព័ន្ធនៅ «គ្រប់គ្រងអ្នកប្រើប្រាស់» ជាមុន។')
+              : t('No roles available in this department.', 'មិនទាន់មានតួនាទីក្នុងផ្នែកនេះទេ។')}
+        </small>
+      )}
+    </>
+  )
   const field = (
     name: string,
     label: string,
@@ -91,16 +165,22 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
     </label>
   )
   return (
-    <dialog ref={ref} onCancel={(e) => (busy ? e.preventDefault() : close())}>
+    <dialog className={kind === 'role' ? 'create-role' : undefined} ref={ref}
+      aria-labelledby="workspace-dialog-title" onCancel={(e) => (busy ? e.preventDefault() : close())}>
       <form
         onSubmit={async (e) => {
           e.preventDefault()
-          if (busy) return
-          const values = Object.fromEntries(new FormData(e.currentTarget)) as FormValues
+          if (busy || awaitingSelection) return
+          const form = new FormData(e.currentTarget)
+          if (kind === 'member' && form.get('department_id') === 'all') {
+            form.set('department_id', '')
+          }
+          const values = Object.fromEntries(form) as FormValues
           if (kind === 'member') {
-            if (!account || awaitingSelection) return
+            if (!account) return
             values.email = account.email
             values.previous_role = account.role ?? ''
+            values.previous_department_id = account.department_id ?? ''
             values.role = removing ? 'Remove' : selectedRole
           }
           if (kind === 'decision')
@@ -118,7 +198,7 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
               return
             }
           }
-          if (kind === 'decision' && r) {
+          if ((kind === 'decision' || kind === 'editLeave') && r) {
             values.id = r.id
             values.employee_id = r.employee_id
           }
@@ -132,10 +212,49 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
             setError(t('Select an employee', 'សូមជ្រើសបុគ្គលិក'))
             return
           }
+          if (kind === 'delete-role' && (!originalRole || roleInUse)) return
+          if (kind === 'delete-department' && (!dept || dept.count > 0)) return
           setBusy(true)
           try {
-            await api(prefix(company.id) + (kind === 'member' ? 'settings' : kind), values, token)
-            if (kind === 'decision') saved(undefined, String(values.status))
+            if (kind === 'position') {
+              const departmentId = position?.department_id ?? Number(department)
+              const path = position ? 'positions/update' : 'positions'
+              await api(prefix(company.id) + path, {
+                ...(position && { id: position.id }), department_id: departmentId, name: values.name,
+              }, token)
+              saved(undefined, { departmentId })
+              return
+            }
+            if (kind === 'delete-position' && position) {
+              await api(prefix(company.id) + 'positions/delete', { id: position.id }, token)
+              saved()
+              return
+            }
+            if (kind === 'delete-department' && dept) {
+              await api(prefix(company.id) + 'departments/delete', { id: dept.id }, token)
+              saved()
+              return
+            }
+            if (kind === 'delete-role' && originalRole) {
+              await api(prefix(company.id) + 'roles/delete', { role: originalRole }, token)
+              saved()
+              return
+            }
+            if (kind === 'role') {
+              const name = String(values.role).trim()
+              const path = originalRole ? 'roles/update' : 'roles'
+              await api(prefix(company.id) + path, {
+                original_role: originalRole,
+                role: originalRole && name === initialRoleName ? originalRole : name,
+                department_id: roleDepartment,
+                permissions,
+              }, token)
+              saved()
+              return
+            }
+            if (kind === 'user' && upload) form.set('photo', upload.file)
+            await api(prefix(company.id) + (kind === 'member' ? 'settings' : kind), kind === 'user' ? form : values, token)
+            if (kind === 'decision') saved(undefined, { decision: String(values.status) })
             else saved(kind === 'settings' ? await api<Session>('session') : undefined)
           } catch (e) {
             setError(t((e as Error).message))
@@ -144,7 +263,7 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
         }}
       >
         <div className="split">
-          <h2>{t(title)}</h2>
+          <h2 id="workspace-dialog-title">{t(title)}</h2>
           <button className="icon" type="button" disabled={busy} onClick={close} aria-label="Close">
             <X />
           </button>
@@ -159,19 +278,9 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
           {kind === 'employee' && (
             <>
               {field('name', 'Name', r?.name)}
-              {field('position', 'Position', r?.position)}
               {field('email', 'Email', r?.email, 'email')}
+              {departmentAndRole}
               {field('phone', 'Phone', r?.phone, 'tel', true)}
-              <label>
-                {t('Department')}
-                <select name="department_id" defaultValue={r?.department_id}>
-                  {data.departments.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
               {field('joined', 'Start date', r?.joined || today, 'date')}
               {data.actions.includes('payroll') && (
                 <div className="wide">
@@ -182,6 +291,7 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
           )}
           {kind === 'user' && (
             <>
+              <ProfilePhotoPicker value={upload} busy={busy} onChange={setUpload} onError={setError} />
               {field('name', 'Name')}
               {field('email', 'Email', '', 'email')}
             </>
@@ -189,10 +299,10 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
           {kind === 'user-password' && member && (
             <>
               <div className="wide">
-                <Person name={member.name} sub={member.email} />
+                <Person name={member.name} sub={member.email} photo={photoUrl(company.id, member.profile_photo)} />
               </div>
               <label className="wide">
-                {t('Your current password', 'ពាក្យសម្ងាត់បច្ចុប្បន្នរបស់អ្នក')} · {t(data.role)}
+                {t('Your current password', 'ពាក្យសម្ងាត់បច្ចុប្បន្នរបស់អ្នក')} · {roleName(data.role)}
                 <input type="password" name="current_password" autoComplete="current-password" minLength={8} required />
               </label>
               <small className="wide">
@@ -239,7 +349,78 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
               </small>}
             </>
           )}
-          {kind === 'department' && field('name', 'Name', dept?.name)}
+          {kind === 'department' && (
+            <>
+              <div className="wide">{field('name', 'Name', dept?.name)}</div>
+              {!dept && data.department_id != null && (
+                <small className="wide">
+                  {t('Creating a department does not give you access to it. An administrator can assign access.',
+                    'បន្ទាប់ពីបង្កើតផ្នែកថ្មី អ្នកត្រូវទទួលសិទ្ធិពី Admin ដើម្បីចូលមើលផ្នែកនោះ។')}
+                </small>
+              )}
+            </>
+          )}
+          {kind === 'position' && (
+            <>
+              <SelectField label={t('Department')} icon={Network} placeholder={t('Select department', 'ជ្រើសរើសផ្នែក')}
+                name="department_id" required disabled={busy || !!position} value={department}
+                onChange={(e) => setDepartment(e.target.value)}>
+                {data.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </SelectField>
+              <label>{t('Employee role')}
+                <input required name="name" maxLength={100} defaultValue={position?.name} disabled={busy} />
+              </label>
+              <small className="wide">{position
+                ? t('Renaming updates employee records in this department.', 'ការប្ដូរឈ្មោះនឹងកែតួនាទីក្នុងប្រវត្តិបុគ្គលិកនៃផ្នែកនេះ។')
+                : t('Employee roles describe jobs and grant no system access.', 'តួនាទីបុគ្គលិកបញ្ជាក់ពីការងារ និងមិនផ្ដល់សិទ្ធិចូលគ្រប់គ្រងប្រព័ន្ធទេ។')}</small>
+            </>
+          )}
+          {kind === 'delete-position' && position && (
+            <div className="wide">
+              <strong>{dept?.name} · {position.name}</strong>
+              <p>{position.count > 0 ? t('This role is assigned to active or archived employees.')
+                : t('Delete this employee role?', 'តើចង់លុបតួនាទីបុគ្គលិកនេះមែនទេ?')}</p>
+            </div>
+          )}
+          {kind === 'delete-department' && dept && (
+            <div className="wide">
+              <strong>{dept.name}</strong>
+              <p className={dept.count ? 'notice' : undefined}>
+                {dept.count ? t('Move employees to another department first.', 'សូមផ្លាស់បុគ្គលិកទៅផ្នែកផ្សេងជាមុនសិន។')
+                  : t('Delete this department? This cannot be undone.', 'តើអ្នកចង់លុបផ្នែកនេះមែនទេ? ការលុបនេះមិនអាចត្រឡប់វិញបានទេ។')}
+              </p>
+            </div>
+          )}
+          {kind === 'delete-role' && originalRole && (
+            <div className="wide">
+              <strong>{initialRoleName}</strong>
+              <p className={roleInUse ? 'notice' : undefined}>
+                {roleInUse ? t('Reassign users before deleting this role.') :
+                  roleDepartment === null ? t('Delete this role and its permissions from all departments?',
+                    'លុបតួនាទីនេះ និងសិទ្ធិរបស់វាចេញពីគ្រប់ផ្នែកមែនទេ?') :
+                  t('Delete this role and its permissions? Employee records will be kept.',
+                    'លុបតួនាទីនេះ និងសិទ្ធិរបស់វា? ប្រវត្តិបុគ្គលិកនឹងនៅរក្សាដដែល។')}
+              </p>
+            </div>
+          )}
+          {kind === 'role' && (
+            <>
+              <label className="wide">
+                {t('Role name', 'ឈ្មោះតួនាទី')}
+                <input required maxLength={60} name="role" disabled={busy}
+                  defaultValue={initialRoleName}
+                  placeholder={t('e.g. Team Lead', 'ឧទាហរណ៍ ប្រធានក្រុម')} />
+              </label>
+              <div className="wide">
+                <div className="row">
+                  <strong>{t('Role permissions', 'សិទ្ធិតាមតួនាទី')}</strong>
+                  <span className="badge">{permissions.length} / {Object.keys(data.permission_dependencies).length}</span>
+                </div>
+                <PermissionFields rules={data.permission_dependencies} selected={permissions} departmentScoped={roleDepartment !== null}
+                  disabled={busy} change={setPermissions} />
+              </div>
+            </>
+          )}
           {kind === 'settings' && (
             <label>
               {t('Company name')}
@@ -250,7 +431,7 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
             <>
               {member ? (
                 <div className="wide split member-identity">
-                  <Person name={member.name} sub={member.email} />
+                  <Person name={member.name} sub={member.email} photo={photoUrl(company.id, member.profile_photo)} />
                   {!removing && data.actions.includes('resetUserPassword') && (
                     <button type="button" className="link" disabled={busy}
                       onClick={() => open({ kind: 'user-password', member })}>
@@ -261,14 +442,11 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
               ) : (
                 <AccountPicker company={company.id} data={data} selected={account} busy={busy} choose={(next) => {
                   setAccount(next)
-                  setSelectedRole(next.role ?? 'Viewer')
+                  setSelectedRole(next.role ?? '')
+                  setDepartment(String(next.department_id ?? (next.role ? 'all' : '')))
                   setError('')
                 }} />
               )}
-            </>
-          )}
-          {(kind === 'member' || kind === 'user') && (
-            <>
               {removing ? (
                 <p className="wide notice" role="alert">
                   {t(
@@ -276,17 +454,28 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
                     'អ្នកប្រើនេះនឹងបាត់បង់សិទ្ធិចូលប្រើប្រព័ន្ធក្រុមហ៊ុន។ គណនី និងទិន្នន័យរបស់គាត់នឹងនៅរក្សាដដែល។',
                   )}
                 </p>
-              ) : (
-                <label className="wide">
-                  {t('Role', 'តួនាទី')}
-                  <select name="role" disabled={!canSelectRole || busy} value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)}>
-                    {data.assignable_roles.map((role) => (
-                      <option key={role} value={role}>{t(role)}</option>
-                    ))}
-                  </select>
-                </label>
+              ) : departmentAndRole}
+            </>
+          )}
+          {kind === 'user' && (
+            <>
+              <div className="wide">
+                <SelectField label={t('System user role', 'តួនាទីអ្នកប្រើប្រាស់ប្រព័ន្ធ')} icon={ShieldCheck}
+                  name="role" required value={selectedRole} disabled={busy || !data.assignable_roles.length}
+                  placeholder={t('Select role', 'ជ្រើសរើសតួនាទី')}
+                  onChange={(e) => setSelectedRole(e.target.value)}>
+                  {data.assignable_roles.map((role) => <option key={role} value={role}>{roleName(role)}</option>)}
+                </SelectField>
+              </div>
+              {selectedRole && (
+                <small className="wide select-hint" role="status">
+                  <Info size={16} aria-hidden="true" />
+                  {t('Access scope', 'វិសាលភាពសិទ្ធិ')} · {Object.hasOwn(data.role_departments, selectedRole)
+                    ? data.departments.find((d) => d.id === data.role_departments[selectedRole])?.name ?? '—'
+                    : t('All departments')}
+                </small>
               )}
-              {canSelectRole && !removing && (roleAccess.includes('view:payroll') || roleAccess.includes('locations')) && (
+              {(roleAccess.includes('view:payroll') || roleAccess.includes('locations')) && (
                 <p className="wide notice" role="status">
                   {roleAccess.includes('view:payroll') && (roleAccess.includes('payroll')
                     ? t('This role can manage payroll.', 'តួនាទីនេះអាចគ្រប់គ្រងបញ្ជីប្រាក់ខែ។')
@@ -332,6 +521,7 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
               )}
             </>
           )}
+          {kind === 'editLeave' && r && <LeaveFields today={today} request={r} />}
           {kind === 'leaves' && (
             <>
               <EmployeePicker company={company.id} />
@@ -371,7 +561,13 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
           <button className="secondary" type="button" disabled={busy} onClick={close}>
             {t('Cancel')}
           </button>
-          {removing ? (
+          {kind === 'delete-position' ? (
+            <button className="primary confirm-removal" disabled={busy || !position || position.count > 0}>{t('Delete employee role')}</button>
+          ) : kind === 'delete-department' ? (
+            <button className="primary confirm-removal" disabled={busy || !dept || dept.count > 0}>{t('Delete department')}</button>
+          ) : kind === 'delete-role' ? (
+            <button className="primary confirm-removal" disabled={busy || roleInUse}>{t('Delete role')}</button>
+          ) : removing ? (
             <button className="primary confirm-removal" disabled={busy}>
               {t('Confirm removal', 'បញ្ជាក់ការដកសិទ្ធិ')}
             </button>
@@ -386,7 +582,7 @@ export default function WorkspaceDialog({ modal, company, data, token, day, clos
             </>
           ) : (
             <button className="primary" disabled={busy || awaitingSelection}>
-              {busy ? '…' : t(['user', 'user-password', 'archive'].includes(kind) ? title : 'Save')}
+              {busy ? '…' : t(['user', 'user-password', 'archive', 'role'].includes(kind) && !originalRole ? title : 'Save')}
             </button>
           )}
         </footer>

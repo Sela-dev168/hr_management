@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\EmployeePortalController;
+use App\Http\Controllers\EmployeePositionController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\WorkspaceController;
 use App\Http\Middleware\CompanyAccess;
 use Illuminate\Support\Facades\Route;
@@ -33,16 +35,26 @@ Route::prefix('api')->group(function () {
     }
     Route::middleware(['auth', CompanyAccess::class])->prefix('companies/{company}')->where(['company' => '[0-9]+'])->group(function () {
         Route::get('dashboard', [WorkspaceController::class, 'dashboard']);
+        Route::get('departments/{department}/employees', [WorkspaceController::class, 'departmentEmployees'])->whereNumber('department');
+        Route::post('departments/delete', [WorkspaceController::class, 'deleteDepartment']);
+        Route::post('positions', [EmployeePositionController::class, 'createPosition']);
+        Route::post('positions/update', [EmployeePositionController::class, 'updatePosition']);
+        Route::post('positions/delete', [EmployeePositionController::class, 'deletePosition']);
+        Route::post('profile', [ProfileController::class, 'editProfile'])->middleware('throttle:15,1,profile');
+        Route::get('profile-photo/{photo}', [ProfileController::class, 'photo'])->whereUuid('photo');
         Route::get('available-accounts', [WorkspaceController::class, 'availableAccounts']);
         Route::post('user', [WorkspaceController::class, 'createUser']);
         Route::post('user-password', [WorkspaceController::class, 'resetUserPassword'])
             ->middleware('throttle:5,1,user-password');
+        Route::post('roles', [WorkspaceController::class, 'createRole']);
+        Route::post('roles/update', [WorkspaceController::class, 'updateRole']);
+        Route::post('roles/delete', [WorkspaceController::class, 'deleteRole']);
         Route::post('role-permissions', [WorkspaceController::class, 'rolePermissions']);
         Route::get('attendance/{attendance}', [WorkspaceController::class, 'attendanceDetails'])->whereNumber('attendance');
         Route::get('{section}', [WorkspaceController::class, 'listing'])->whereIn('section', ['employees', 'attendance', 'leaves', 'payroll']);
         foreach (['department', 'employee', 'settings'] as $action) {
             Route::post($action, [WorkspaceController::class, $action]);
         }
-        Route::post('{action}', [WorkspaceController::class, 'record'])->whereIn('action', ['archive', 'attendance', 'leaves', 'decision', 'payroll']);
+        Route::post('{action}', [WorkspaceController::class, 'record'])->whereIn('action', ['archive', 'attendance', 'leaves', 'editLeave', 'decision', 'payroll']);
     });
 });

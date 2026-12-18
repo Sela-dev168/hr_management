@@ -1,6 +1,8 @@
-import { ChevronDown, Globe2, LogOut } from 'lucide-react'
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Bell, ChevronDown, Globe2, LogOut } from 'lucide-react'
+import { useContext, type ReactNode } from 'react'
+import { usePopup } from '@/hooks/usePopup'
 import { Khmer, useText } from '@/i18n/useText'
+import { NotificationPanel, type NotificationProps } from './NotificationPanel'
 import { Person } from './ui'
 
 export function Language({ toggle }: { toggle: () => void }) {
@@ -14,37 +16,49 @@ export function Language({ toggle }: { toggle: () => void }) {
 
 type AccountMenuProps = {
   name: string
+  photo?: string
   sub: string
   children: ReactNode
   signOut: () => void
   disabled?: boolean
 }
 
-export function AccountMenu({ name, sub, children, signOut, disabled }: AccountMenuProps) {
+export function Notifications({ refresh, ...props }: NotificationProps & { refresh: () => void }) {
   const t = useText()
-  const [open, setOpen] = useState(false)
-  const popup = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const outside = (event: Event) => {
-      if (!popup.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false)
-        trigger.current?.focus()
-      }
-    }
-    document.addEventListener('pointerdown', outside)
-    document.addEventListener('focusin', outside)
-    document.addEventListener('keydown', escape)
-    return () => {
-      document.removeEventListener('pointerdown', outside)
-      document.removeEventListener('focusin', outside)
-      document.removeEventListener('keydown', escape)
-    }
-  }, [open])
+  const { data } = props
+  const { open, setOpen, popup, trigger } = usePopup()
+  const title = t('Notifications', 'ការជូនដំណឹង')
+  const pending = t('Pending') + ' · ' + data.pending
+
+  function close() {
+    setOpen(false)
+    trigger.current?.focus()
+  }
+
+  return (
+    <div ref={popup} className="popup notifications">
+      <button
+        ref={trigger}
+        className="bell icon"
+        aria-label={title + ' · ' + pending}
+        aria-expanded={open}
+        aria-controls={open ? 'notification-panel' : undefined}
+        onClick={() => {
+          if (!open) refresh()
+          setOpen(!open)
+        }}
+      >
+        <Bell size={20} />
+        {data.pending > 0 && <span className="unread-count">{data.pending > 99 ? '99+' : data.pending}</span>}
+      </button>
+      {open && <NotificationPanel {...props} title={title} close={close} />}
+    </div>
+  )
+}
+
+export function AccountMenu({ name, sub, photo, children, signOut, disabled }: AccountMenuProps) {
+  const t = useText()
+  const { open, setOpen, popup, trigger } = usePopup()
 
   return (
     <div ref={popup} className="popup">
@@ -56,7 +70,7 @@ export function AccountMenu({ name, sub, children, signOut, disabled }: AccountM
         aria-expanded={open}
         title={name + ' · ' + sub}
       >
-        <Person name={name} sub={sub} />
+        <Person name={name} sub={sub} photo={photo} />
         <ChevronDown size={16} />
       </button>
       {open && (

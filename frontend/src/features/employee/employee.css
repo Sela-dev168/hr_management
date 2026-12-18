@@ -10,18 +10,6 @@
   display: grid;
   gap: 20px;
 }
-.unread-count {
-  position: absolute;
-  right: -4px;
-  top: -4px;
-  background: #d7314c;
-  color: white;
-  padding: 0 5px;
-  border-radius: 12px;
-  font-size: 11px;
-  min-width: 17px;
-  text-align: center;
-}
 .leave-alert {
   background: #edf4ff;
   color: #26457e;
